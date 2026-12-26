@@ -31,7 +31,7 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
 
 ## Text and banners
 - Mode 1 has a font of ours, and **a config and a palette for each line of a character** (`text_program()` in `gfx.c`, `tools/lettering.py`): so a colour index is a
-  ramp down the letter, and one that's clear on some lines is a panel's edge. `C_` in `game.h` lists them. A panel needs the row above and the row below for its edges.
+  ramp down the letter, and one that's clear on some lines is a panel's edge. `C_` in `game.h` lists them. A panel needs the row above and the row below for its edges, and there are 16 rows: nothing checks, and a 17th is written over the sky.
 - The font has 128 glyphs. The rest of its 2 KB is `font_line_t`: palettes and configs live there.
 - Banners are big letters drawn by `lettering.py` into `images/banners.bin`, in the order of `BANNER_` in `game.h`. Two at once, loaded over the title's picture,
   so `gfx_logo(true)` loads that again. A new one: add it to both lists.
@@ -53,6 +53,12 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
 - XRAM is one struct, `src/xram.h`, and nearly full. The OPL2's registers must start a page, and so must each stage's palettes.
 - `-Oz`: `-O2` inlines more than fits. `core.s` has 20 bytes of zero page: more there, and `-mreserve-zp` in CMakeLists.txt must follow.
 - `tools/gen_art.py` writes `src/gen/assets.h`, and sizes in `stage_t` and `stage_pal_t` must match it.
+
+## One player's clock
+- From stage 7 a gate gives a second less at every other gate (`J_GATE` in `track.c`). It was 8 less for each round, which stopped everybody in stage 7 or 8, good or
+  not. A stage takes as long in later rounds as in the first: the traffic hardly matters, so **the clock is the difficulty**. Tests: `ramp`.
+- `hard` is HARD: `round_` starts at 1, and the stage number leaves that out. Scores: `saved[hard]`; the file is two of 1.0's, so 1.0 reads the first. Test: `hard`.
+- `debug_bot` 4 and 5 drive one player's car as the computer does on NORMAL and HARD, to time whole games.
 
 ## Two players
 - `me` is whoever's turn it is, and `swap_me()` changes over. `cars.ahead` is always from `me`, so it shifts them all; `swap_only()` doesn't, for code

@@ -134,6 +134,7 @@ extern uint8_t rng_u8(void);
 extern uint8_t ai_cap; /* how fast the computer's car cares to go */
 extern bool ai_waits;  /* it eases off when it leads */
 void wait_enter(bool computer);
+void bot_well(uint8_t how);
 void two_step(void);
 extern uint16_t race_t; /* steps since GO */
 void rival(void); /* the other player's car, as the last of our traffic */
@@ -232,7 +233,8 @@ typedef struct
     char name[SCORES][4];
     uint8_t sum;
 } save_t;
-extern save_t saved;
+extern save_t saved[2];         /* NORMAL's and HARD's. 1.0 had only the first, and still reads that */
+extern uint8_t hard;            /* one player's level: it starts with the second round's traffic and clock */
 extern uint16_t score;
 extern uint8_t timer;
 void save_load(void);

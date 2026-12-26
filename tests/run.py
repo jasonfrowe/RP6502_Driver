@@ -59,7 +59,7 @@ class Game:
     def wait(self, players, stage=0):
         self("run 130", f"poke debug_stage {stage}")
         for _ in range(players):
-            self.tap("down")
+            self.tap("right")
         return self.tap().state(WAIT, 60)("run 40")
 
     def get(self, key, what, n=1):
@@ -131,6 +131,26 @@ def gate(stage):
     return test
 
 
+def ramp(stage, round_, less):
+    def test(g):
+        """What the next gate gives: that much less than the first time round"""
+        extra = [62, 70, 68, 61, 66, 72][(stage + 1) % 6]      # tools/stages.py
+        g.race(stage, 5)(f"poke round_ {round_}")
+        for _ in range(2):
+            g("poke timer 99", "run 1500")
+        n = 1000
+        for i in range(n):
+            if i % 300 == 0:
+                g("poke timer 29")
+            g("run 2").get(f"s{i}", "stage").get(f"t{i}", "timer").get(f"u{i}", "tsub")
+        r = g.run()
+        i = next((i for i in range(1, n) if r[f"s{i}"] != r["s0"]), 0)
+        assert i, "no gate"
+        gave = r[f"t{i}"] - r[f"t{i - 1}"] + (r[f"u{i}"] > r[f"u{i - 1}"])     # (a second may have gone by in the same step)
+        assert gave == extra - less, f"{gave}, not {extra - less}"
+    return test
+
+
 def crash(g):
     """Off the road into a tree, and back on it from a standstill"""
     g.race(bot=0)("press space", "run 260", "press right", f"wait me+{CRASH} 190 900", "run 4").shot("boom")
@@ -160,6 +180,16 @@ def scores(g):
     save.unlink(missing_ok=True)        # --out keeps the last run's
     assert g.run(save)["top"] == 8000
     assert g("run 60").get("top", "saved+2", 2).get("second", "saved+4", 2).run(save) == dict(top=8000, second=5000)
+
+
+def hard(g):
+    """One player's HARD: the second round's traffic and gates from the start, and scores of its own"""
+    g("run 130").tap("up").get("table", "hard").shot("title").tap().state(COUNT, 60).state(RACE).get("round", "round_").get("cars", "car_hi").shot("race")
+    g("poke score 64 31", "poke timer 1").state(OVER, 80).state(ENTRY, 300)("run 40").tap(then=20).tap(then=20).tap().state(TITLE, 60)
+    save = g.out / "hard.sav"
+    save.unlink(missing_ok=True)
+    assert g.run(save) == dict(table=1, round=1, cars=8)
+    assert g("run 60").get("normal", "saved+2", 2).get("hard", "saved+35", 2).get("next", "saved+37", 2).run(save) == dict(normal=5000, hard=8000, next=5000)
 
 
 def pads(g):
@@ -363,8 +393,9 @@ def duel_back(g):
     assert g.rms("wait") > .01, g.rms("wait")
 
 
-TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, scores=scores, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
-             **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)})
+TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, scores=scores, hard=hard, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
+             **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)},
+             ramp7=ramp(5, 0, 1), ramp9=ramp(1, 1, 2), ramp13=ramp(5, 1, 4))
 
 
 def main():

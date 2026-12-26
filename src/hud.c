@@ -211,7 +211,7 @@ static const uint8_t panel_row[4] = {C_TOP, C_ROW1, C_ROW2, C_BASE};
 void hud_stage(void)
 {
     behind(C_ROW2);
-    number(2, 10, round_ * 6 + stage + 1, 2, '0', C_WHITE);
+    number(2, 10, (round_ - hard) * 6 + stage + 1, 2, '0', hard ? C_RED : C_WHITE);
 }
 
 void hud_start(void)

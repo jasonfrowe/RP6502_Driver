@@ -541,26 +541,34 @@ static void start_line(void)
 
 enum { MENU_ONE, MENU_COMPUTER, MENU_TWO, MENUS };
 static uint8_t menu, title_page;
+uint8_t hard;
 
 static void title_text(void)
 {
     static const char *const names[MENUS] = {"1 PLAYER", "VS COMPUTER", "2 PLAYERS"};
     static const uint8_t cols[MENUS] = {4, 15, 29};
-    text_panel(10, 5, 1, 38);
+    text_panel(9, 6, 1, 38);
     for (uint8_t i = 0; i < MENUS; i++) {
         uint8_t col = cols[i];
-        text_put(10, col, names[i], menu == i ? C_YELLOW : C_GREY);
+        text_put(9, col, names[i], menu == i ? C_YELLOW : C_GREY);
         if (menu == i)
-            text_char(10, col - 2, '>', C_RED);
+            text_char(9, col - 2, '>', C_RED);
+    }
+    const char *level = hard ? "HARD" : "NORMAL";
+    if (menu == MENU_ONE) {
+        text_put(10, 4, "^ ~", C_CYAN);
+        text_put(10, 8, level, C_WHITE);
     }
     if (title_page & 1) {
         for (uint8_t i = 0; i < SCORES; i++) {
             uint8_t row = 12 + (i > 2 ? i - 3 : i), col = i > 2 ? 21 : 6;
             text_char(row, col, (char)('1' + i), C_CYAN);
-            text_put(row, col + 2, saved.name[i], C_WHITE);
-            text_num(row, col + 6, saved.score[i], 5, ' ', C_YELLOW);
+            text_put(row, col + 2, saved[hard].name[i], C_WHITE);
+            text_num(row, col + 6, saved[hard].score[i], 5, ' ', C_YELLOW);
             text_char(row, col + 11, '0', C_YELLOW);
         }
+        if (menu != MENU_ONE)
+            text_put(14, 23, level, C_GREY);
     } else {
         text_put(12, 7, "GO, GAS", C_GREY);
         text_put(12, 17, "A  OR SPACE", C_CYAN);
@@ -599,7 +607,7 @@ static void stage_enter(void)
 {
     gfx_off();
     stage = debug_stage % NUM_STAGES;
-    round_ = 0;
+    round_ = hard;
     score = 0;
     music_stop();
     stage_load();
@@ -619,8 +627,14 @@ static void stage_enter(void)
 
 static void s_title(void)
 {
-    bool on = pressed(0, IN_DOWN | IN_RIGHT);
-    if (on || pressed(0, IN_UP | IN_LEFT)) {
+    bool on = pressed(0, IN_RIGHT);
+    if (menu == MENU_ONE && pressed(0, IN_UP | IN_DOWN)) {
+        hard ^= 1;
+        title_page = 1;         /* its scores */
+        st_t = 41;              /* for a while */
+        title_text();
+        sfx_play(SFX_MOVE, SFX_PRI_LOW);
+    } else if (on || pressed(0, IN_LEFT)) {
         menu = (uint8_t)(menu + (on ? 1 : MENUS - 1)) % MENUS;
         title_text();
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
@@ -691,7 +705,7 @@ static void s_over(void)
     traffic();
     if (st_t < 256)
         return;
-    for (place = 0; place < SCORES && score < saved.score[place]; place++) {}
+    for (place = 0; place < SCORES && score < saved[hard].score[place]; place++) {}
     if (place == SCORES || !score) {
         title_enter();
         return;
@@ -730,11 +744,11 @@ static void s_entry(void)
         sfx_play(SFX_OVERTAKE, SFX_PRI_HIT);
         if (++letter == 3) {
             for (uint8_t i = SCORES - 1; i > place; i--) {
-                saved.score[i] = saved.score[i - 1];
-                memcpy(saved.name[i], saved.name[i - 1], 4);
+                saved[hard].score[i] = saved[hard].score[i - 1];
+                memcpy(saved[hard].name[i], saved[hard].name[i - 1], 4);
             }
-            saved.score[place] = score;
-            memcpy(saved.name[place], initials, 4);
+            saved[hard].score[place] = score;
+            memcpy(saved[hard].name[place], initials, 4);
             save_store();
             title_enter();
             return;
@@ -841,7 +855,9 @@ void game_step(void)
         two_step();
         return;
     }
-    if (debug_bot && state == ST_RACE)
+    if (debug_bot > 2 && state == ST_RACE)
+        bot_well(debug_bot - 3);
+    else if (debug_bot && state == ST_RACE)
         bot();
     else
         input_drive(0);

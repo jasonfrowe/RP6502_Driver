@@ -10,7 +10,8 @@ Brake       B, left trigger    S                Down
 Pause       Start              P                P
 Title       B when paused      Esc              Esc
 
-Up and down choose how good the computer is, on the road screen.
+Up and down choose NORMAL or HARD for one player, on the title, and
+how good the computer is, on the road screen.
 B is also the way back when choosing a road and after a race.
 Alone, or against the computer, both sets of keys work, and Enter
 is the pause.

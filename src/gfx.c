@@ -111,7 +111,7 @@ void gfx_logo(bool on)
         read_xram(XRAM_HUD + DIGIT_BYTES, LOGO_W / 4 * LOGO_H, fd);
         close(fd);
         xram0_write(XRAM_LOGO_PAL, logo_pal, sizeof(logo_pal));
-        strips(0, LOGO_H / 4, 22);
+        strips(0, LOGO_H / 4, 14);
         for (uint8_t i = 0; i < DIGITS; i++)
             digit(i, 0, false, 0, 0);
     } else {

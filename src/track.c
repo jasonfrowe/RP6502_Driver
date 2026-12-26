@@ -180,11 +180,12 @@ void load_step(void)
         gen -= gate_at & 0xFF00;
         gate_was = (uint8_t)gate_at;
         gate_at = gate_was + 2 + info.length;
-        /* 100 points for each second left, and more time: eight seconds less each round */
+        /* 100 points for each second left, and more time. From the seventh stage, a second less at every other gate: a
+         * quicker driver gets further, where a big step for each round stopped everybody in the same place */
         score += (uint16_t)timer * 10;
         if (score < (uint16_t)timer * 10)
             score = 0xFFFF;
-        int16_t t = timer + info.extra - round_ * 8;
+        int16_t t = timer + info.extra - (round_ ? round_ * 3 + stage / 2 - 2 : 0);
         timer = t > 99 ? 99 : (uint8_t)t;
         hud_stage();
         banner(0, BANNER_STAGES + stage, 110);

@@ -4,7 +4,7 @@
 - Playable from end to end: six stages for one player, a race against the computer or a friend, high scores. SDK 0.46. The user says it plays well on real hardware.
 - On `main`. A push there publishes the web player: https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/
 - A 12-page manual in `docs/manual/`, made by `tools/make_manual.py`.
-- `tests/run.py`: 31, all passing. 60 pictures a second for one player, 30 for two, with three late pictures a race.
+- `tests/run.py`: 35, all passing. 60 pictures a second for one player, 30 for two, with three late pictures a race.
 - Room: about 12 KB of RAM, 175 bytes of XRAM.
 - README.md says what's in the game, CLAUDE.md how it's put together.
 

@@ -134,7 +134,7 @@ static NOINLINE void look_far(void)
 static void lift(void)
 {
     uint8_t v = SPEED_HI(me);
-    for (uint8_t i = 0; i < car_hi; i++) {
+    for (uint8_t i = 0; i < car_hi + !two; i++) {
         uint8_t g = gap(cars.x[i]);
         if (cars.ahead[i] < 0 || cars.ahead[i] >= SEGS(6) || g >= 41)
             continue;
@@ -158,19 +158,8 @@ static uint8_t hold(uint8_t k)
     return most[c & 31] - (c >= 8 ? skill.care : 0);
 }
 
-static void ai(void)
+static void steer_well(void)
 {
-    if (!me.autop || state != ST_DUEL)
-        return;
-    rival();                    /* it's still where the other sees us */
-    int16_t lead = (int16_t)(SEG(me) - SEG(other));
-    if (lead >= 0) {
-        lead >>= 1;
-        ai_cap = skill.pace - (lead > skill.ease ? skill.ease : (uint8_t)lead);
-    } else {
-        lead = -lead >> 2;
-        ai_cap = skill.pace + (lead > skill.push ? skill.push : (uint8_t)lead);
-    }
     uint8_t cap = hold(2);      /* the bend it's in, and one that's coming: there's time to slow down by 2 for each segment */
     for (uint8_t k = 5; k <= 11; k += 3) {
         uint8_t v = hold(k) + 2 * (k - 2);
@@ -207,6 +196,34 @@ static void ai(void)
     me.steer = ease((int8_t)(wheel > 64 ? 64 : wheel < -64 ? -64 : wheel), me.steer, 24); /* no faster than a stick */
     me.gas = v < ai_cap;
     me.brake = v > ai_cap + 3;
+}
+
+static void ai(void)
+{
+    if (!me.autop || state != ST_DUEL)
+        return;
+    rival();                    /* it's still where the other sees us */
+    int16_t lead = (int16_t)(SEG(me) - SEG(other));
+    if (lead >= 0) {
+        lead >>= 1;
+        ai_cap = skill.pace - (lead > skill.ease ? skill.ease : (uint8_t)lead);
+    } else {
+        lead = -lead >> 2;
+        ai_cap = skill.pace + (lead > skill.push ? skill.push : (uint8_t)lead);
+    }
+    steer_well();
+}
+
+/* For the tests: one player's car, driven as the computer's is at that level */
+void bot_well(uint8_t how)
+{
+    skill = skills[how];
+    if (stage == NUM_STAGES - 1)
+        skill.care -= 3;
+    ai_cap = skill.pace;
+    if (!ai_t)
+        ai_t = 1;
+    steer_well();
 }
 
 /* ---- the other player's car. From behind it's a bump, as any other. Side by side they shove each other across the road, and who's

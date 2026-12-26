@@ -7,7 +7,7 @@
 #include "sfx.h"
 
 uint8_t frame;            /* frames shown */
-volatile uint8_t debug_stage, debug_bot; /* the tests poke these: the stage a game starts at; the car drives itself (2: in a race, nobody wins by a lead) */
+volatile uint8_t debug_stage, debug_bot; /* the tests poke these: the stage a game starts at; the car drives itself (2: in a race, nobody wins by a lead; 4, 5: as the computer on NORMAL and HARD) */
 uint16_t late, pictures;  /* and read these: pictures that took more than two frames, and all of them */
 uint8_t took[4];          /* how many frames they took */
 

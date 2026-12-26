@@ -9,11 +9,11 @@
 #define MAGIC 0x4436 /* "6D" */
 static const char path[] = "SAVE:driver.dat", new_path[] = "SAVE:driver.new";
 
-save_t saved;
+save_t saved[2];
 
-static uint8_t sum(void)
+static uint8_t sum(const save_t *t)
 {
-    const uint8_t *p = (const uint8_t *)&saved;
+    const uint8_t *p = (const uint8_t *)t;
     uint8_t s = 0x5A;
     for (uint8_t i = 0; i < offsetof(save_t, sum); i++)
         s = (uint8_t)((s << 1 | s >> 7) + p[i]);
@@ -22,29 +22,33 @@ static uint8_t sum(void)
 
 void save_load(void)
 {
-    int fd = open(path, O_RDONLY), n = 0;
+    int fd = open(path, O_RDONLY);
     if (fd >= 0) {
-        n = read(fd, &saved, sizeof(saved));
+        read(fd, saved, sizeof(saved)); /* 1.0's is half as long: the sum tells what's there */
         close(fd);
     }
-    if (n == sizeof(saved) && saved.magic == MAGIC && saved.sum == sum())
-        return;
     static const char names[SCORES][4] = {"RPM", "ACE", "ZIP", "VEE", "GAS"};
-    saved.magic = MAGIC;
-    for (uint8_t i = 0; i < SCORES; i++) {
-        saved.score[i] = (uint16_t)(SCORES - i) * 1000;
-        memcpy(saved.name[i], names[i], 4);
+    for (save_t *t = saved; t < saved + 2; t++) {
+        if (t->magic == MAGIC && t->sum == sum(t))
+            continue;
+        t->magic = MAGIC;
+        for (uint8_t i = 0; i < SCORES; i++) {
+            t->score[i] = (uint16_t)(SCORES - i) * 1000;
+            memcpy(t->name[i], names[i], 4);
+        }
+        t->sum = sum(t);
     }
 }
 
 /* As the RP6502 docs advise: write a new file, then rename it over the old. */
 void save_store(void)
 {
-    saved.sum = sum();
+    for (uint8_t i = 0; i < 2; i++)
+        saved[i].sum = sum(&saved[i]);
     int fd = open(new_path, O_WRONLY | O_CREAT | O_TRUNC);
     if (fd < 0)
         return;
-    bool ok = write(fd, &saved, sizeof(saved)) == (int)sizeof(saved) && syncfs(fd) == 0;
+    bool ok = write(fd, saved, sizeof(saved)) == (int)sizeof(saved) && syncfs(fd) == 0;
     if (close(fd) == 0 && ok)
         rename(new_path, path);
 }
