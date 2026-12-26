@@ -104,7 +104,7 @@ void math_init(void)
 void road_scale(void)
 {
     /* Two players' roads are 2/3 as big, all round */
-    kmax = two ? 18 : KMAX;
+    kmax = two ? CARSEE : KMAX; /* nearer costs less time than the last part takes, and the cars go no further */
     nlines = two ? 88 : 144;
     horizon = two ? NEAR_N * 2 / 3 : NEAR_N;
     for (uint16_t z = 256; z < 1024; z++)
@@ -131,6 +131,7 @@ void road_haze(void)
 /* ---------------------------------------------------------------- a stretch */
 
 uint8_t ground;
+volatile uint8_t skyline[2];              /* where it came to, for the tests (1: the upper of two): ground is counting up while road() is at work */
 #define cur ground             /* the next line, from the bottom */
 static int32_t va, vb;         /* the near end's middle, and the far end's: 16.8 */
 static uint16_t wa, wb, ra, rb; /* half width, and line: 8.8 */
@@ -167,6 +168,33 @@ static void stretch(void)
     cur += n;
 }
 
+/* The road ends at a distance that stays the same, part of the way to a corner. If it ended at the corner, that would come down the
+ * screen towards us and jump back up at the next one, with the hills on top of it: a line or three, and in the fog up to six */
+static NOINLINE void road_end(int32_t xa, int32_t nu, uint16_t z)
+{
+    static uint16_t at, iz;
+    static uint8_t was;
+    if (z != at || was != two) { /* it's nearly always the same */
+        at = z;
+        was = two;
+        iz = look(inv, z);
+    }
+    int32_t r = ((int32_t)horizon << 8) + 0x80 - (mul((int16_t)(nu >> 8), iz) >> 8);
+    uint8_t top = nlines - FAR_ROWS / 2;
+    if (r < ((int32_t)cur + 1) << 8)
+        return;
+    rb = r >= (int32_t)top << 8 ? (uint16_t)top << 8 : (uint16_t)r;
+    if ((uint8_t)(rb >> 8) <= cur)
+        return;
+    wb = (iz >> 1) + (iz >> 2);
+    vb = (mul((int16_t)(xa >> 8), iz) >> 8) + ((int32_t)160 << 8);
+    uint8_t w = (uint8_t)(wb >> 8);
+    int16_t out = w + (w >> 3) + 4, v = (int16_t)(vb >> 8);
+    if (v < -out || v > 320 + out)
+        vb = (int32_t)(v < 0 ? -out : 320 + out) << 8;
+    stretch();
+}
+
 /* ---------------------------------------------------------------- */
 
 void road(void)
@@ -198,6 +226,8 @@ void road(void)
     uint16_t z = 256 + g1;
     vx++;
     kk = 1;
+    uint16_t end = far_k < kmax ? ((uint16_t)far_k << 8) + 128 : (uint16_t)kmax << 8; /* the fog's whole there: FOG_Z in gen_art.py */
+    uint8_t last = (uint8_t)((uint16_t)(end + f - 1) >> 8); /* the first corner that's as far as that: its z is 256 * (kk + 1) - f */
 
     for (;;) {
         int16_t xi = (int16_t)(xa >> 8), ni = (int16_t)(nu >> 8);
@@ -212,8 +242,8 @@ void road(void)
                     fark = kk;
                     sl <<= 1;   /* two segments at a time from here */
                 }
-            } else if (kk > fark && kk >= 12 && !(vx & 2)) {
-                shows = false;  /* and far off, only every other one of those shows */
+            } else if (kk > fark && kk >= 12 && (!(vx & 2) || kk + 4 >= last)) {
+                shows = false;  /* and far off, only every other one of those shows, and not the last two: the end's within a line of them */
             }
         }
         if (shows) {
@@ -261,10 +291,14 @@ void road(void)
             vx += 2;
             pt.w[kk + 1] = 0;
             kk += 2;
-            if (kk >= far_k || kk > kmax)
-                break;
         }
+        if (kk >= last)
+            break;
     }
+    /* back from this corner to the end: how much of the last step that is, and what it did */
+    uint8_t two_on = kk > fark;
+    uint16_t back = z - end;
+    road_end(xa - (mul((int16_t)(sl >> 4), back) >> (4 + two_on)), nu - (mul(me.pitch - t_grade[(uint8_t)(vx - 1 - two_on)], back) >> 8), end);
     pt.x[kk] = (int16_t)(xa >> 8); /* for a car past the last */
     pt.n[kk] = (int16_t)(nu >> 8);
     pt.w[kk] = 0;
@@ -274,6 +308,7 @@ void road(void)
 /* The mountains on the lines above the ground, and nothing above them */
 void hills(void)
 {
+    skyline[line0 != 0] = cur;
     uint8_t k = line0 + cur, end = line0 + nlines;
     int16_t x = -(int16_t)((me.scroll >> 7) & (FAR_W - 1));
     for (uint8_t i = FAR_ROWS; i > hill_dn && k < end; k++) {

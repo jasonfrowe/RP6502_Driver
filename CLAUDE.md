@@ -5,7 +5,7 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
 
 ## Build / test
 - `cmake --preset llvm-mos/Release`, then `cmake --build --preset llvm-mos/Release -j8` → `build/llvm-mos/release/RP6502_Driver/`.
-- `python3 tests/run.py [names] [--out DIR]`: about 25 seconds. All must pass before a commit. **`STEER`... and `CARS_X` there are byte
+- `python3 tests/run.py [names] [--out DIR]`: about 45 seconds. All must pass before a commit. **`STEER`... and `CARS_X` there are byte
   offsets into `player_t` and `cars_t`** (`src/game.h`): change a struct, change them.
 - The tests poke `debug_stage` (where a game starts) and `debug_bot` (the car drives itself, not very well).
 - **The `.sav` beside the ROM is the player's own scores.** Give every emulator run its own `--save-file`.
@@ -17,6 +17,10 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
 - `road.c` works out, for each line of the screen, which ready-made one-line picture of a road to show, where, and in which palette. Each line has
   a mode 3 of its own (`gfx_mode`), and `send_lines` (`core.s`) sends all of that just after vsync, before the beam gets there. The sprites' lists
   take turns (`gfx_show`).
+- The road ends part of the way to a corner (`road_end()`), at a distance that stays the same. At a corner its edge would come nearer and jump back at each one, with
+  everything behind it: up to three lines, six in the fog. Tests: `steady`, `duel_steady`; they read `skyline`, as `ground` is counting while `road()` works.
+- **Time is short on the split screen**, and one race is too different from the next to measure it: compare the mean of ten seeds, on PINE PASS, NIGHT DRIVE and
+  NEON CITY. The last part costs 5% of the pictures there, which ending at `CARSEE` pays for.
 - **Change what's on the screen only in `gfx_show`**, or it tears: a gate sets `sky_new` for that.
 - The loop in `main.c` waits for a new frame to start before it shows a picture that took longer than one, for two players and at a gate. If something looks cut
   in half and shifted, look there first. A screenshot shows it.

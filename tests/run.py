@@ -151,6 +151,23 @@ def ramp(stage, round_, less):
     return test
 
 
+def steady(stage, two=False):
+    def test(g):
+        """What's behind the road holds still: only the road's own hills move it, a line at a time, and it doesn't shake"""
+        g.wait(1, stage)("poke debug_bot 2").tap().state(READY, 60).state(DUEL) if two else g.race(stage, 5)
+        g("run 200")
+        n, half = 1000, 1 + two
+        for i in range(n):
+            g("run 2").get(f"y{i}", "skyline", 2)
+        r = g.shot("view").run()
+        for k in range(half):
+            y = [r[f"y{i}"] >> 8 * k & 255 for i in range(n)]
+            d = [(i, b - a) for i, (a, b) in enumerate(zip(y, y[1:])) if a != b]
+            shakes = sum((a > 0) != (b > 0) and j - i <= 15 for (i, a), (j, b) in zip(d, d[1:]))
+            assert all(abs(a) < 2 for i, a in d) and shakes < 20, (k, shakes, [v for v in d if abs(v[1]) > 1][:9])
+    return test
+
+
 def crash(g):
     """Off the road into a tree, and back on it from a standstill"""
     g.race(bot=0)("press space", "run 260", "press right", f"wait me+{CRASH} 190 900", "run 4").shot("boom")
@@ -394,7 +411,8 @@ def duel_back(g):
 
 
 TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, scores=scores, hard=hard, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
-             **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)},
+             **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)}, **{f"steady{i + 1}": steady(i) for i in range(6)},
+             **{f"duel_steady{i + 1}": steady(i, True) for i in range(6)},
              ramp7=ramp(5, 0, 1), ramp9=ramp(1, 1, 2), ramp13=ramp(5, 1, 4))
 
 

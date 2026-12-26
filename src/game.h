@@ -15,7 +15,7 @@
 /* ---- the road ahead (track.c) ---- */
 
 #define NUM_STAGES 6
-#define KMAX 24    /* how many corners we see */
+#define KMAX 22    /* how many corners we see */
 #define CARSEE 14  /* and how far cars show: beyond, they're a dot or two */
 #define CLEAR 25   /* sight, but in fog */
 #define HIDE 3     /* in fog, cars show this many segments nearer than the road does */
@@ -243,5 +243,6 @@ void save_store(void);
 /* For the tests */
 extern volatile uint8_t debug_stage, debug_bot;
 extern uint16_t late, pictures;
+extern volatile uint8_t skyline[2];
 
 #endif
