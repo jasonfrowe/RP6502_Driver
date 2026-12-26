@@ -1,13 +1,13 @@
 # 6502 Driver
 
-A drive in perspective for the [**RP6502 Picocomputer**](https://picocomputer.github.io/): six roads against the clock, or two players on a split screen. It's a port of *7800 Driver* for the Atari 7800, which needed paddles, an AstroCart's math unit, and a cartridge for each mode. This needs a gamepad or a keyboard, and one ROM.
+A drive in perspective for the [**RP6502 Picocomputer**](https://picocomputer.github.io/): six roads against the clock, or a race on a split screen with a friend or the computer. It's a port of *7800 Driver* for the Atari 7800, which needed paddles, an AstroCart's math unit, and a cartridge for each mode. This needs a gamepad or a keyboard, and one ROM.
 
 <!-- rp6502
 preset: llvm-mos/Release
 publish: RP6502_Driver.zip
 frames: 120
 -->
-[![6502 Driver's title](screenshots/title.png)](https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/)
+[![6502 Driver: the title, five of the roads and a race on a split screen](screenshots/driver.gif)](https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/)
 
 [Play it in your browser](https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/), with a gamepad or a keyboard.
 
