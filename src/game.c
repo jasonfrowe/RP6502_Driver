@@ -19,7 +19,7 @@ cars_t cars;
 uint8_t car_lo, car_hi;
 uint8_t state;
 uint16_t st_t;
-bool two;
+bool two, versus;
 uint16_t score;
 uint8_t timer;
 static uint8_t tsub, chain, chain_t, swap, cstep;
@@ -49,8 +49,15 @@ void swap_me(void)
         b[i] = t;
     }
     who ^= 1;
-    car_lo = who ? SET : 0;
-    car_hi = car_lo + SET - 1;
+    cars_mine();
+}
+
+/* One player has six cars to pass at first, and nine in the second round. For two it's the same, each, and the other player's is one more */
+void cars_mine(void)
+{
+    uint8_t n = round_ ? 8 : 5 + stage / 2;
+    car_lo = who && two ? SET : 0;
+    car_hi = two ? car_lo + n + 1 : n;
 }
 
 static uint8_t px_abs(void)
@@ -281,7 +288,7 @@ static void touch(uint8_t i)
 {
     if (me.crash || (me.autop && state != ST_DUEL))
         return;
-    if (gap(cars.x[i]) >= (two ? 34 : 40)) /* (they're 48 wide: a scrape is let off) */
+    if (gap(cars.x[i]) >= 40) /* (they're 48 wide: a scrape is let off) */
         return;
     uint8_t v = (uint8_t)(cars.speed[i] >> 8);
     if (v >= SPEED_HI(me))
@@ -310,10 +317,8 @@ static void passed(uint8_t i)
 static void traffic_level(void)
 {
     swap = (uint8_t)(24 + 12 * (stage + (round_ ? NUM_STAGES : 0)));
-    uint8_t n = round_ ? 8 : 5 + stage / 2;
-    cstep = n / 2;
-    car_lo = who && two ? SET : 0;
-    car_hi = two ? car_lo + SET - 1 : n;
+    cstep = (round_ ? 8 : 5 + stage / 2) / 2;
+    cars_mine();
 }
 
 void traffic(void)
@@ -327,6 +332,9 @@ void traffic(void)
         if (a >= (int32_t)24 << 16) /* it's leaving us behind: it waits, out of sight */
             a -= (int32_t)1 << 16;
         cars.ahead[i] = a;
+        /* The computer eases off for a player who's behind, and would never catch these: out of sight, they slow down for it */
+        if (two && me.autop && a >= (int32_t)CARSEE << 16 && SPEED_HI(me) >= 28 && cars.speed[i] + (4 << 8) > me.speed)
+            cars.speed[i] = me.speed - ((uint16_t)(6 + (i & 3)) << 8);
         if (a < 0) {
             if (!cars.past[i]) {
                 cars.past[i] = true;
@@ -364,14 +372,17 @@ static void start_line(void)
     traffic_level();
 }
 
+enum { MENU_ONE, MENU_COMPUTER, MENU_TWO, MENUS };
 static uint8_t menu, title_page;
 
 static void title_text(void)
 {
-    text_panel(10, 5, 5, 30);
-    for (uint8_t i = 0; i < 2; i++) {
-        uint8_t col = i ? 21 : 8;
-        text_put(10, col, i ? "2 PLAYERS" : "1 PLAYER", menu == i ? C_YELLOW : C_GREY);
+    static const char *const names[MENUS] = {"1 PLAYER", "VS COMPUTER", "2 PLAYERS"};
+    static const uint8_t cols[MENUS] = {4, 15, 29};
+    text_panel(10, 5, 1, 38);
+    for (uint8_t i = 0; i < MENUS; i++) {
+        uint8_t col = cols[i];
+        text_put(10, col, names[i], menu == i ? C_YELLOW : C_GREY);
         if (menu == i)
             text_char(10, col - 2, '>', C_RED);
     }
@@ -393,10 +404,10 @@ static void title_text(void)
     }
 }
 
-static void title_enter(void)
+void title_enter(void)
 {
     gfx_off();
-    two = false;
+    two = versus = false;
     stage = round_ = 0;
     score = 0;
     set_state(ST_TITLE);
@@ -441,8 +452,9 @@ static void stage_enter(void)
 
 static void s_title(void)
 {
-    if (pressed(0, IN_UP | IN_DOWN | IN_LEFT | IN_RIGHT)) {
-        menu ^= 1;
+    bool on = pressed(0, IN_DOWN | IN_RIGHT);
+    if (on || pressed(0, IN_UP | IN_LEFT)) {
+        menu = (uint8_t)(menu + (on ? 1 : MENUS - 1)) % MENUS;
         title_text();
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
     }
@@ -450,7 +462,7 @@ static void s_title(void)
         score = 0;
         late = 0;
         if (menu)
-            wait_enter();
+            wait_enter(menu == MENU_COMPUTER);
         else
             stage_enter();
         return;
@@ -569,13 +581,13 @@ static void s_entry(void)
 
 static uint8_t paused;
 
-static void pause_text(uint8_t row)
+void pause_text(uint8_t row, const char *go)
 {
-    text_panel(row, 1, 9, 22);
-    text_put(row, 10, "A", C_GREEN);
-    text_put(row, 12, "GO ON", C_WHITE);
-    text_put(row, 21, "B", C_RED);
-    text_put(row, 23, "TITLE", C_WHITE);
+    text_panel(row, 1, 7, 26);
+    text_put(row, 9, "A", C_GREEN);
+    text_put(row, 11, go, C_WHITE);
+    text_put(row, 24, "B", C_RED);
+    text_put(row, 26, "TITLE", C_WHITE);
 }
 
 static bool pausing(void)
@@ -604,11 +616,11 @@ static bool pausing(void)
             banner(0, BANNER_PAUSED, BANNER_STAY);
             banner(1, BANNER_PAUSED, BANNER_STAY);
             for (uint8_t r = 7; r < 16; r += 8)
-                pause_text(r - 1);
+                pause_text(r - 1, "GO ON");
         } else {
             banner_off();
             banner(0, BANNER_PAUSED, BANNER_STAY);
-            pause_text(10);
+            pause_text(10, "GO ON");
         }
         return true;
     }

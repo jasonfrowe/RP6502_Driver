@@ -12,6 +12,8 @@ static uint8_t keys[32];
 static gamepad_player_t pad[2];
 static uint8_t now[2], last[2];
 
+#define ALONE (!two || versus) /* one player, who has all the keys */
+
 #define DPAD_CONNECTED 0x80
 #define BTN0_A 0x01
 #define BTN0_B 0x02
@@ -77,9 +79,11 @@ void input_update(void)
     uint8_t l = left_keys(), r = right_keys();
     now[0] = pad_held(&pad[0]) | l;
     now[1] = pad_held(&pad[1]) | r;
-    if (!two)
+    if (ALONE)
         now[0] |= r;
-    if (key(KEY_P) || (!two && state == ST_RACE && key(KEY_ENTER)))
+    if (versus)
+        now[1] = 0;
+    if (key(KEY_P) || (ALONE && (state == ST_RACE || state == ST_DUEL) && key(KEY_ENTER)))
         now[0] |= IN_START;
     if (key(KEY_BACKSPACE))
         now[0] |= IN_BACK;
@@ -102,9 +106,9 @@ void input_drive(uint8_t p)
     const gamepad_player_t *g = &pad[p];
     bool on = g->dpad & DPAD_CONNECTED;
     uint8_t k = p ? right_keys() : left_keys();
-    if (!two)
+    if (ALONE)
         k |= right_keys();
-    if (!two && (k & IN_GO) && !key(KEY_SPACE) && !key(KEY_RIGHTCTRL))
+    if (ALONE && (k & IN_GO) && !key(KEY_SPACE) && !key(KEY_RIGHTCTRL))
         k &= ~IN_GO;            /* (Enter is the pause then) */
     me.gas = k & (IN_GO | IN_UP);
     me.brake = k & IN_DOWN;

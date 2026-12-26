@@ -89,7 +89,7 @@ void swap_me(void);
 
 /* ---- traffic (game.c) ---- */
 
-#define NCAR 12 /* nine for one player; for two, five each and the other player's car */
+#define NCAR 18 /* six to nine for one player; for two, six to eight each and the other player's car */
 #define SET (NCAR / 2)
 typedef struct
 {
@@ -101,11 +101,13 @@ typedef struct
 } cars_t;
 extern cars_t cars;
 extern uint8_t car_lo, car_hi; /* whose turn it is: their cars, the first and the last */
+void cars_mine(void);          /* sets those */
 
 enum { ST_TITLE, ST_COUNT, ST_RACE, ST_OVER, ST_ENTRY, ST_PAUSE, ST_WAIT, ST_READY, ST_DUEL, ST_HOME };
 extern uint8_t state;
 extern uint16_t st_t; /* frames in it */
 extern bool two;      /* a screen for each of two players */
+extern bool versus;   /* and the second is the computer: all the controls are player 1's */
 void set_state(uint8_t s);
 
 void drive(void);
@@ -115,12 +117,14 @@ uint8_t gap(int8_t x); /* from us to there, across the road */
 void tyres(void);     /* plays the louder of the players' */
 void bumped(uint8_t speed_hi);
 void game_init(void);
+void title_enter(void);
+void pause_text(uint8_t row, const char *go);
 void game_step(void);
 extern uint8_t rng_u8(void);
 
 /* two.c */
 extern uint8_t ai_cap; /* how fast the computer's car cares to go */
-void wait_enter(void);
+void wait_enter(bool computer);
 void two_step(void);
 void rival(void); /* the other player's car, as the last of our traffic */
 

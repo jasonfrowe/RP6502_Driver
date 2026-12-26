@@ -1,6 +1,6 @@
 /*
  * Two players, one above the other: a race to the gate, the best of three. The first through it wins, or the first to be LEAD
- * segments ahead. Each has traffic of their own, and sees the other's car. If only one is there, the computer drives the other's.
+ * segments ahead. Each has traffic of their own, and sees the other's car. The computer drives the second, if that's what was chosen.
  */
 #include <string.h>
 #include "engine.h"
@@ -21,7 +21,7 @@
 
 uint8_t ai_cap;
 static uint8_t ai_lane, ai_t;
-static uint8_t wins[2], human[2];
+static uint8_t wins[2], ready[2];
 static bool beside[2];
 static int8_t shove[2];
 
@@ -29,9 +29,8 @@ static const int8_t lanes[3] = {-62, 0, 62};
 
 static void stars(void)
 {
-    static const char *const names[2] = {"PLAYER 1", "PLAYER 2"};
-    for (uint8_t p = 0; p < 2; p++)
-        hud_two_start(p, state == ST_WAIT || state == ST_READY || human[p] ? names[p] : "COMPUTER", wins[p]);
+    hud_two_start(0, "PLAYER 1", wins[0]);
+    hud_two_start(1, versus ? "COMPUTER" : "PLAYER 2", wins[1]);
 }
 
 static void huds(void)
@@ -215,12 +214,11 @@ static void race_load(void)
     memset(&other, 0, sizeof(other));
     me.px = -((int32_t)36 << 8); /* side by side */
     other.px = (int32_t)36 << 8;
-    car_lo = 0;
-    car_hi = SET - 1;
+    cars_mine();
     for (uint8_t i = 0; i < NCAR; i++) {
         car_new(i);
         uint8_t k = i < SET ? i : i - SET;
-        cars.ahead[i] = (int32_t)(7 + 3 * k) << 16 | (cars.ahead[i] & 0xFFFF); /* spread out, 3 apart */
+        cars.ahead[i] = (int32_t)(6 + 2 * k) << 16 | (cars.ahead[i] & 0xFFFF); /* spread out, 2 apart */
     }
 }
 
@@ -236,27 +234,42 @@ static void light(void)
     gfx_show();
 }
 
+static void wait_text(uint8_t p)
+{
+    uint8_t row = p ? 14 : 6;
+    text_panel(row, 1, 1, 38);
+    if (ready[p]) {
+        text_put(row, 3, "READY!", C_GREEN);
+    } else {
+        text_put(row, 3, p ? "A, ENTER" : "A, SPACE", C_YELLOW);
+        text_put(row, 12, "RACE", C_WHITE);
+    }
+    text_put(row, 19, "< >", C_CYAN);
+    text_put(row, 23, "ROAD", C_WHITE);
+    text_put(row, 30, "B", C_RED);
+    text_put(row, 32, "TITLE", C_WHITE);
+}
+
+/* A road to look at, with its tune. A race begins when everybody's ready */
 static void wait_stage(void)
 {
     race_load();
     set_state(ST_WAIT);
     me.autop = other.autop = true;
-    human[0] = human[1] = 0;
+    ready[0] = false;
+    ready[1] = versus;
     huds();
-    for (uint8_t p = 0; p < 2; p++) {
-        uint8_t row = p ? 14 : 6;
-        text_panel(row, 1, 5, 30);
-        text_put(row, 6, "PRESS", C_GREY);
-        text_put(row, 12, p ? "A  OR ENTER" : "A  OR SPACE", C_YELLOW);
-        text_put(row, 25, "TO RACE", C_GREY);
-    }
+    wait_text(0);
+    wait_text(1);
     light();
+    music_play(info.song);
 }
 
-void wait_enter(void)
+void wait_enter(bool computer)
 {
     gfx_off();
     two = true;
+    versus = computer;
     road_scale();
     wins[0] = wins[1] = 0;
     stage = debug_stage % NUM_STAGES;
@@ -277,9 +290,19 @@ static void s_wait(void)
         next_road(-1);
     } else if (pressed(0, IN_RIGHT) || pressed(1, IN_RIGHT)) {
         next_road(1);
-    } else if (st_t > 20 && (pressed(0, IN_GO) || pressed(1, IN_GO))) {
-        human[0] = pressed(0, IN_GO);
-        human[1] = pressed(1, IN_GO);
+    } else if (pressed(0, IN_BACK) || pressed(1, IN_BACK)) {
+        title_enter();
+    } else if (st_t > 20) {
+        for (uint8_t p = 0; p < 2; p++) {
+            if (!ready[p] && pressed(p, IN_GO)) {
+                ready[p] = true;
+                wait_text(p);
+                sfx_play(SFX_MOVE, SFX_PRI_LOW);
+            }
+        }
+        if (!ready[0] || !ready[1])
+            return;
+        music_stop();
         race_load();
         set_state(ST_READY);
         huds();
@@ -288,22 +311,18 @@ static void s_wait(void)
     }
 }
 
-/* 3, 2, 1. Whoever hasn't pressed their gas by GO is driven by the computer */
+/* 3, 2, 1 */
 static void s_ready(void)
 {
-    for (uint8_t p = 0; p < 2; p++)
-        human[p] |= held(p, IN_GO);
     if (st_t == 182) {
         banner(0, BANNER_GO, 40);
         banner(1, BANNER_GO, 40);
-        me.autop = !human[0];
-        other.autop = !human[1];
-        ai_lane = human[0] ? 2 : 0; /* it keeps to the side it starts on */
+        other.autop = versus;
+        ai_lane = 2;            /* it keeps to the side it starts on */
         ai_t = 30;
         music_play(info.song);
         sfx_play(SFX_GO, SFX_PRI_TOP);
         set_state(ST_DUEL);
-        stars();
     } else if (st_t % 60 == 2) {
         banner(0, BANNER_3 + st_t / 60, 34);
         banner(1, BANNER_3 + st_t / 60, 34);
@@ -314,8 +333,15 @@ static void s_ready(void)
 
 static void s_home(void)
 {
-    if (st_t == 120)
+    if (st_t == 120) {
         engine_stop();
+        pause_text(6, "NEXT ROAD");
+        pause_text(14, "NEXT ROAD");
+    }
+    if (st_t > 160 && (pressed(0, IN_BACK) || pressed(1, IN_BACK))) {
+        title_enter();
+        return;
+    }
     if (st_t > 120 && (pressed(0, IN_GO) || pressed(1, IN_GO))) {
         if (wins[0] == MATCH || wins[1] == MATCH)
             wins[0] = wins[1] = 0;

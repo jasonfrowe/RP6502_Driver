@@ -56,12 +56,12 @@ def gate(g):
 
 
 def two(g):
-    g("run 130").tap("down").tap().state(WAIT, 60)("run 60").shot("wait")
+    g.wait(2)("run 20").shot("wait")
     g("press space", "run 4", "press enter").state(READY, 60).state(DUEL)("run 110").shot("two")
 
 
 def win(g):
-    g("run 130", "poke debug_stage 5").tap("down").tap().state(WAIT, 60)("run 40", "press space").state(READY, 60).state(DUEL).state(HOME, 5000)("run 50").shot("home")
+    g.wait(1, 5)("press space").state(READY, 60).state(DUEL).state(HOME, 5000)("run 50").shot("home")
 
 
 def stage(n, frames):

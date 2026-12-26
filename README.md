@@ -27,13 +27,13 @@ frames: 120
 | Gas | A or right trigger | Space or W | Enter or Up |
 | Brake | B or left trigger | S | Down |
 | Pause | Start | P | P |
-| Back to the title | B, when paused | Esc | Esc |
+| Back to the title | B, when paused, choosing a road or after a race | Esc | Esc |
 
-For one player both sets of keys work, and Enter is the pause.
+For one player, or against the computer, both sets of keys work, and Enter is the pause.
 
 **One player.** Reach the gate before time runs out. Each gate adds time, and pays 100 points for every second left. After the sixth stage they come round again, with less time and more traffic. Passing a car pays 100 points, more for each pass in a row, and double if it's close. Lift off for bends: the tyres scrub, then squeal and smoke as they let go. Running into the back of a car costs half its speed. A tree or a sign stops you. The five best scores are saved.
 
-**Two players.** A race to the gate, the best of three. Being 200 segments ahead wins too. Choose a road with left and right, then press your gas to join. If only one of you has by GO, the computer drives the other car. Side by side you can shove each other, and steering into it shoves harder.
+**Against the computer, or two players.** A race to the gate, the best of three. Being 200 segments ahead wins too. Choose a road with left and right, and hear its tune; the race starts when everybody has pressed A (or Space, or Enter). The roads are the one-player game's, in the same order and with as much traffic. Side by side you can shove each other, and steering into it shoves harder.
 
 ## Sound
 

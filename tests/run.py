@@ -25,7 +25,8 @@ ROM, EMU = BUILD / "RP6502_Driver.rp6502", BUILD / "rp6502-emu"
 TITLE, COUNT, RACE, OVER, ENTRY, PAUSE, WAIT, READY, DUEL, HOME = range(10)  # src/game.h
 # Offsets in player_t
 STEER, SPEED, POS, PX, CRASH, HURT, OFFR, SKID = 0, 1, 3, 7, 17, 18, 20, 21
-CARS_X = 72  # in cars_t; and then where to
+NCAR = 18
+CARS_X = 6 * NCAR  # in cars_t; and then where to
 
 
 class Game:
@@ -46,14 +47,20 @@ class Game:
         return self("run 130", f"poke debug_stage {stage}", f"poke debug_bot {bot}").tap().state(COUNT, 60).state(RACE)
 
     def duel(self, *joins):
-        """The two players' wait, then a race with those who press their gas"""
-        self("run 130").tap("down").tap().state(WAIT, 60)("run 40")
+        """The two players' wait, then a race: with one gas to press, it's against the computer"""
+        self.wait(len(joins))
         for k in joins:
             self(f"press {k}", "run 4")
         self.state(READY, 60).state(DUEL)
         for k in joins:
             self(f"release {k}")
         return self
+
+    def wait(self, players, stage=0):
+        self("run 130", f"poke debug_stage {stage}")
+        for _ in range(players):
+            self.tap("down")
+        return self.tap().state(WAIT, 60)("run 40")
 
     def get(self, key, what, n=1):
         """what's n bytes are result[key] afterwards, as a number"""
@@ -133,7 +140,7 @@ def crash(g):
 
 def bump(g):
     """Into the back of a car: half its speed, and it's pushed on"""
-    g.race(bot=0)("press space", "run 240", f"poke cars+{CARS_X} 0", f"poke cars+{CARS_X + 12} 0", "poke cars 0 0 1 0")
+    g.race(bot=0)("press space", "run 240", f"poke cars+{CARS_X} 0", f"poke cars+{CARS_X + NCAR} 0", "poke cars 0 0 1 0")
     g(f"wait me+{HURT} 23 60").get("v", f"me+{SPEED}", 2).shot("bump")
     assert g.run()["v"] >> 8 < 20
 
@@ -205,12 +212,42 @@ def tyres(g):
 
 def duel_fog(g):
     """The fog on two screens, still 30 pictures a second"""
-    g("run 130", "poke debug_stage 3").tap("down").tap().state(WAIT, 60)("run 40", "press space").state(READY, 60).state(DUEL)("run 60")
+    g.wait(1, 3)("press space").state(READY, 60).state(DUEL)("run 60")
     r = g.get("a", "pictures", 2)("run 1200").get("b", "pictures", 2).shot("race").run()
     assert r["b"] - r["a"] >= 580, f"{r['b'] - r['a']} pictures in 1200 frames"
 
 
-TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, crash=crash, bump=bump, pause=pause, scores=scores, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
+def duel_city(g):
+    """The most traffic on two screens, still 30 pictures a second; and while player 1 stands still, the computer always has some in sight"""
+    g.wait(1, 5).tap().state(READY, 60).state(DUEL)("run 400").get("a", "pictures", 2)
+    for i in range(20):
+        g("run 60").get(f"cars{i}", f"cars+{4 * NCAR // 2}", 32)
+    r = g.get("b", "pictures", 2).shot("race").run()
+    seen = [sum(0 <= int.from_bytes(r[f"cars{i}"].to_bytes(32, "little")[k:k + 4], "little", signed=True) < 14 << 16 for k in range(0, 32, 4)) for i in range(20)]
+    assert min(seen) >= 1 and sum(seen) >= 60, seen
+    assert r["b"] - r["a"] >= 580, f"{r['b'] - r['a']} pictures in 1200 frames"
+
+
+def duel_back(g):
+    """The title from everywhere in a race for two, with the pads; there's music while they wait, and both must be ready"""
+    g("pad 0 connect western", "pad 1 connect western")
+    go = lambda p, b, then=8: g(f"pad {p} press {b}", "run 4", f"pad {p} release {b}", f"run {then}")
+    g.wait(2).wav("wait", 60).shot("wait")
+    go(1, "b").state(TITLE, 60)("run 60")
+    go(0, "a").state(WAIT, 60)("run 40")
+    go(0, "a", 60).get("one", "state").shot("one")
+    go(1, "a").state(READY, 60).state(DUEL)("run 60")
+    go(1, "start").state(PAUSE, 10).shot("paused")
+    go(1, "b").state(TITLE, 60)("run 60")
+    go(0, "a").state(WAIT, 60)("run 40")
+    go(0, "a"), go(1, "a").state(READY, 60).state(DUEL)("pad 0 press a").state(HOME, 3000)("pad 0 release a", "run 200").shot("home")
+    go(0, "b").state(TITLE, 60).get("two", "two")
+    r = g.run()
+    assert r == dict(one=WAIT, two=0), r
+    assert g.rms("wait") > .01, g.rms("wait")
+
+
+TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, crash=crash, bump=bump, pause=pause, scores=scores, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
              **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)})
 
 

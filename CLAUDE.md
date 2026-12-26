@@ -57,3 +57,6 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
 ## Two players
 - `me` is whoever's turn it is, and `swap_me()` changes over. Their traffic is `cars` from `car_lo` to `car_hi`, the last being the other player.
 - The road's memory is 256 segments, so nobody may be more than `LEAD` ahead.
+- `versus`: the computer drives the second car, and player 1 has all the keys. Otherwise both must press A before a race.
+- Each has as much traffic as one player has on that road (`cars_mine()`), and the other car after it, at `car_hi`.
+- The computer eases off when it leads, to about the speed of traffic, which then stays ahead out of its sight: `traffic()` slows down those it can't see. Test: `duel_city`.

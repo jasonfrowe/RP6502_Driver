@@ -1,7 +1,7 @@
 6502 DRIVER
 Six roads, one clock, and everybody else is in your way.
-Reach the next gate before time runs out. One player, or two on a
-split screen.
+Reach the next gate before time runs out. Or race the computer, or a
+friend, on a split screen.
 
             Gamepad            Player 1 keys    Player 2 keys
 Steer       left stick, d-pad  A / D            Left / Right
@@ -10,5 +10,7 @@ Brake       B, left trigger    S                Down
 Pause       Start              P                P
 Title       B when paused      Esc              Esc
 
-With one player, both sets of keys work, and Enter is the pause.
+B is also the way back when choosing a road and after a race.
+Alone, or against the computer, both sets of keys work, and Enter
+is the pause.
 Lift off the gas for bends: smoke means the tyres are letting go.
