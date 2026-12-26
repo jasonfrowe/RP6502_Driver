@@ -7,7 +7,7 @@
 #define ROAD_IMAGES 102
 #define ROAD_PAD 12
 #define WIDTH_MAX 192
-#define PICS_BYTES 20400
+#define PICS_BYTES 20536
 #define HUD_BYTES 4032
 #define SIZES 11
 #define TALL_BYTES 6144
@@ -25,12 +25,14 @@
 #define PIC_CAR 0
 #define PIC_TRUCK 11
 #define PIC_CHEV 22
-#define PIC_GATE 33
-#define PIC_US 44
-#define PIC_BOOM 50
-#define PIC_DUST 52
-#define PIC_MIST 54
-#define PIC_COMMON 56
+#define PIC_POLE 33
+#define PIC_BEAM 36
+#define PIC_GOAL 42
+#define PIC_US 48
+#define PIC_BOOM 54
+#define PIC_DUST 56
+#define PIC_MIST 58
+#define PIC_COMMON 60
 
 extern const uint16_t road_at[ROAD_IMAGES], road_w[ROAD_IMAGES];
 extern const uint8_t road_half[ROAD_IMAGES];

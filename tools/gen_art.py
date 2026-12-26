@@ -333,15 +333,28 @@ def chevron(c):
     return p
 
 
-def gate(c):
-    p = Pic(48, 80)
-    p.rect(20, 22, 28, 80, c["white"], c["post"], 1)
-    for y in range(24, 80, 14):
-        p.poly([(20, y), (28, y - 5), (28, y + 2), (20, y + 7)], c["red"])
-    for y in range(4):
-        for x in range(6):
-            p.rect(x * 8, y * 6, x * 8 + 8, y * 6 + 6, c["white"] if (x + y) % 2 else c["dark"])
-    return p.rect(0, 23.4, 48, 26, c["yellow"])
+def arch(c):
+    """The gate's pieces, exactly as big as they're drawn; arch() in things.c puts them together. Poles, the same all the way up;
+    a checkered beam, which is laid from both ends; and the sign over where its halves meet"""
+    out = []
+    for w, h in ((12, 48), (8, 48), (4, 32)):
+        at = (np.arange(w) + .5) / w
+        row = np.array([rgb(c["white"]) if .2 < v < .45 else rgb(c["dark"]) if v > .85 and w > 4 else rgb(c["post"]) for v in at])
+        out.append((np.tile(row, (h, 1, 1)), np.ones((h, w), bool)))
+    for w, h, q in ((32, 32, 8), (24, 24, 6), (32, 16, 4), (24, 12, 3), (32, 8, 2), (32, 4, 1)):
+        y, x = np.mgrid[0:h, 0:w]
+        im = np.where(((x // q + y // q) % 2 == 0)[..., None], rgb(c["white"]), rgb(c["dark"]))
+        if h > 4:
+            edge = 1 + h // 20
+            im[:edge] = im[-edge:] = rgb(c["yellow"])
+        out.append((im.astype(float), np.ones((h, w), bool)))
+    p = Pic(60, 36)
+    p.round(0, 0, 60, 36, 5, c["yellow"]).round(2.6, 2.6, 57.4, 33.4, 3, c["red"])
+    for x, lines in ((8, [[(9, 3), (1.5, 3), (1.5, 17), (8.5, 17), (8.5, 10), (5.4, 10)]]), (20, [[(1.5, 3), (8.5, 3), (8.5, 17), (1.5, 17), (1.5, 1.6)]]),
+                     (32, [[(1.5, 18.5), (1.5, 3), (8.5, 3), (8.5, 18.5)], [(1.5, 11), (8.5, 11)]]), (44, [[(1.5, 1.5), (1.5, 17), (9, 17)]])):
+        for pts in lines:
+            p.line([(x + u, 8 + v) for u, v in pts], 3, c["white"])
+    return out + [p.sample(w, h, fit=False) for w, h in ((48, 28), (40, 24), (28, 16), (20, 12), (12, 8), (8, 4))]
 
 
 # ---------------------------------------------------------------- scenery: no colourings, as each belongs to its stage
@@ -450,8 +463,8 @@ SCENERY = dict(palm=(palm, (84, 88)), bush=(bush, (80, 34)), cactus=(cactus, (56
 # Half a road's width, in pixels, that each size is for. WIDE: a picture's width and height where that's 148
 SIZES = [156, 120, 92, 71, 55, 42, 32, 24, 17, 12, 8]
 TOP = 114                   # nothing but a car is drawn any bigger than here
-WIDE = dict(car=(80, 30), truck=(84, 54), chevron=(72, 40), gate=(48, 80))
-THIN = ("lamp", "lantern", "gate", "palm", "cactus", "post", "neon")
+WIDE = dict(car=(80, 30), truck=(84, 54), chevron=(72, 40))
+THIN = ("lamp", "lantern", "palm", "cactus", "post", "neon")
 
 
 def sizes(name, pic, wide=None):
@@ -746,7 +759,7 @@ def main():
     cc = [colouring(p, n) for n in (0, 1) for p in paints]
     by = lambda f, name: [list(v) for v in zip(*[sizes(name, f(c)) for c in cc])]
     cars, trucks = Art(by(car, "car")), Art(by(truck, "truck"))
-    signs = Art([list(v) for v in zip(*[sizes("chevron", chevron(c)) + sizes("gate", gate(c)) for c in (SIGN, SIGN_N)])])
+    signs = Art([list(v) for v in zip(*[sizes("chevron", chevron(c)) + arch(c) for c in (SIGN, SIGN_N)])])
     small = 2 / 3
     pc = [colouring(p, n) for n in (0, 1) for p in ("red", "blue")]
     pl = [[player(t, c).sample(w, h) for c in pc] for w, h in ((76, 28.5), (76 * small, 28.5 * small)) for t in TURNS]
@@ -756,7 +769,10 @@ def main():
     tab, blob = table(common, 0)
     (ROOT / "images/pics.bin").write_bytes(blob)
     n = len(SIZES)
-    names = [("CAR", 0), ("TRUCK", n), ("CHEV", 2 * n), ("GATE", 3 * n), ("US", 4 * n), ("BOOM", 4 * n + 6), ("DUST", 4 * n + 8), ("MIST", 4 * n + 10)]
+    names, pic = [], 0
+    for nm, many in (("CAR", n), ("TRUCK", n), ("CHEV", n), ("POLE", 3), ("BEAM", 6), ("GOAL", 6), ("US", 6), ("BOOM", 2), ("DUST", 2), ("MIST", 2)):
+        names.append((nm, pic))
+        pic += many
 
     big, lg = digits(), logo()
     (ROOT / "images/hud.bin").write_bytes(big + bytes(len(lg[0])))

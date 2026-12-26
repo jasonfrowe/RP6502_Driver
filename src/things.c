@@ -2,6 +2,7 @@
 #include "game.h"
 #include "xram.h"
 
+#define VIEW2 106 /* for two players, how high the picture goes under the panels */
 #define SMALL 21 /* half the road's width where scenery begins */
 
 /* How much haze is on what's at a corner */
@@ -83,6 +84,42 @@ static void bucket(void)
     }
 }
 
+/*
+ * The gate: an arch over the road, from pieces that come in a few sizes and are put where they belong to the pixel, so that it grows
+ * smoothly. The poles are the same all the way up, so their pieces may overlap. The beam is laid from both ends to the middle, and
+ * the sign hides where that doesn't fit.
+ */
+static void arch(uint8_t kk, uint8_t pal)
+{
+    static const uint8_t pole_of[SIZES] = {0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2}, beam_of[SIZES] = {0, 1, 1, 2, 3, 4, 4, 5, 5, 5, 5};
+    uint8_t w = pt.w[kk], clip = pt.clip[kk], size = size_of[w];
+    int16_t v = pt.v[kk], r = pt.r[kk];
+    int16_t out = w + (w >> 2) + (w >> 3) + (w >> 5), top = r + w + (w >> 2) + (w >> 4);
+    uint8_t beam = PIC_BEAM + beam_of[size], pole = PIC_POLE + pole_of[size], sign = PIC_GOAL + beam_of[size];
+    uint8_t bw = pic_w[beam], bh = pic_h[beam], ph = pic_h[pole];
+    int16_t pole_top = top - (bh >> 1);
+    if (two && pole_top > VIEW2) /* not into the other player's picture */
+        pole_top = VIEW2;
+
+    if (clip < r)
+        clip = (uint8_t)r;
+    for (int16_t at = pole_top - ph;; at -= ph) {
+        if (at < r && pole_top - r >= ph)
+            at = r;             /* the last stands on the ground */
+        sprite(pole, v - out, at, clip, pal, false);
+        sprite(pole, v + out, at, clip, pal, true);
+        if (at <= r)
+            break;
+    }
+    if (two && top > VIEW2)
+        return;
+    for (int16_t x = out + (pic_w[pole] >> 1) - (bw >> 1); x > -(int16_t)(bw >> 2); x -= bw) {
+        sprite(beam, v - x, top - bh, clip, pal, false);
+        sprite(beam, v + x, top - bh, clip, pal, true);
+    }
+    sprite(sign, v, top - (bh >> 1) - (pic_h[sign] >> 1), clip, pal, false);
+}
+
 static void scenery(uint8_t kk)
 {
     uint8_t w = pt.w[kk], item = pt.item[kk];
@@ -99,7 +136,7 @@ static void scenery(uint8_t kk)
     case IT_LOW: pic += PIC_LOW; pal = PAL_LOW; break;
     case IT_CHEVL: pic += PIC_CHEV; pal = PAL_SIGN; flip = true; break;
     case IT_CHEVR: pic += PIC_CHEV; pal = PAL_SIGN; break;
-    default: pic += PIC_GATE; pal = PAL_SIGN; break;
+    default: arch(kk, PAL_SIGN + haze_of(kk)); return;
     }
     pal += haze_of(kk);
     /* how far out: 1.4 half roads, or 2.4 */

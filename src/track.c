@@ -229,6 +229,8 @@ int8_t ease(int8_t to, int8_t from, uint8_t by)
 void seg_make(void)
 {
     if (!g_left) {
+        if (two && !script[script_i])
+            script_i = 0;       /* no other stage comes: the finish, which starts each list, and this one again */
         const uint8_t *s = script + script_i;
         if (*s) {
             g_left = s[0];

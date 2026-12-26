@@ -23,7 +23,10 @@ int main(void)
     game_init();
     vs = RIA.vsync;
     for (;;) {
-        while (vs == RIA.vsync) {}
+        /* Two players' pictures take more than a frame, and so does the one at a gate: they wait for the next to start, or the beam
+         * would show half of each. Alone, one that's a little late is shown at once, before the beam has got far */
+        uint8_t from = two || sky_new ? RIA.vsync : vs;
+        while (from == RIA.vsync) {}
         uint8_t n = RIA.vsync - vs;
         vs += n;
         gfx_show();

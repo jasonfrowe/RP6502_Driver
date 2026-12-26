@@ -18,6 +18,9 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
   a mode 3 of its own (`gfx_mode`), and `send_lines` (`core.s`) sends all of that just after vsync, before the beam gets there. The sprites' lists
   take turns (`gfx_show`).
 - **Change what's on the screen only in `gfx_show`**, or it tears: a gate sets `sky_new` for that.
+- The loop in `main.c` waits for a new frame to start before it shows a picture that took longer than one, for two players and at a gate. If something looks cut
+  in half and shifted, look there first. A screenshot shows it.
+- The gate is `arch()` in `things.c`, built of small pieces from `arch()` in `gen_art.py`. It stands on the first section of each stage's list.
 - `sprite()` writes its list through RW0 as it goes. Nothing between `things()` and `us()` may touch RW0.
 - One player: a picture every frame, the game stepping every other one, and pictures between drawn half a step on. Two players: 30 a second.
   `pictures` and `late` count; the `rate` tests check.

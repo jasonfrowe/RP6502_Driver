@@ -52,7 +52,7 @@ def pause(g):
 
 
 def gate(g):
-    g.race(1)("poke timer 99", "run 1500", "poke timer 99", "run 1500", "poke timer 50", "wait stage 2 4000", "run 40").shot("gate")
+    g.race(1)("poke timer 99", "run 1500", "poke timer 99", "run 1500", "poke timer 50", "wait hill_dn 1 4000", "run 84").shot("gate")
 
 
 def two(g):
