@@ -283,7 +283,7 @@ static void view(uint8_t i, bool on)
     if (on) {                   /* half a step on: where everybody will be */
         me.pos += me.speed;
         me.px += me.vx >> 1;
-        for (uint8_t c = car_lo; c <= car_hi; c++) {
+        for (uint8_t c = 0; c <= car_hi; c++) {
             ahead[c] = cars.ahead[c];
             cars.ahead[c] += (int32_t)cars.speed[c] - me.speed;
         }
@@ -302,7 +302,7 @@ static void view(uint8_t i, bool on)
     if (on) {
         me.pos = pos;
         me.px = px;
-        for (uint8_t c = car_lo; c <= car_hi; c++)
+        for (uint8_t c = 0; c <= car_hi; c++)
             cars.ahead[c] = ahead[c];
     }
 }
@@ -334,9 +334,9 @@ void gfx_show(void)
         xreg_vga_mode5(MODE5_CUSTOM, at + sizeof(mode5_csprite_t[PLAYER_SPR]), count[1], 1, 121, 240);
         send_lines(LINES);
         orb(0);
-        swap_me();
+        swap_only();
         orb(1);
-        swap_me();
+        swap_only();
     } else {
         xreg_vga_mode5(MODE5_CUSTOM, at, count[0], 1, 0, 240);
         send_lines(nlines);

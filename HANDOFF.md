@@ -4,7 +4,7 @@
 - Playable from end to end: six stages for one player, a race against the computer or a friend, high scores. SDK 0.46. The user says it plays well on real hardware.
 - On `main`. A push there publishes the web player: https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/
 - A 12-page manual in `docs/manual/`, made by `tools/make_manual.py`.
-- `tests/run.py`: 25, all passing. 60 pictures a second for one player, 30 for two, with two late pictures a race.
+- `tests/run.py`: 31, all passing. 60 pictures a second for one player, 30 for two, with three late pictures a race.
 - Room: about 12 KB of RAM, 175 bytes of XRAM.
 - README.md says what's in the game, CLAUDE.md how it's put together.
 
@@ -25,6 +25,9 @@ no gate before. Two players' pictures no longer tear. Offered next: more kinds o
 
 Then, after playing on hardware, the race for two: VS COMPUTER on the title, B back to the title from choosing a road and after a race, a road's tune
 while choosing it, and one player's amount of traffic (it was five cars each on every road, and the computer could run out of them).
+Then the two were put in the same traffic, where the 7800 has a set for each.
+Then levels for the computer, and a clock for each player in a race, to tune the levels by the times the user gets.
+The user's 13 races on NORMAL say the balance is very good, but NEON CITY's computer was slow (78.7 s): it's 74 now, and good. HARD, raced on all six roads, is within 0.3 to 3.4 s of the user. No cars come through from behind any more.
 
 ## The user has decided
 - The soundtrack is to stand out over the car, but the engine is to be heard.
@@ -42,7 +45,7 @@ Nobody has judged these by ear or hand; the numbers are where to turn them.
 - **The clock**: the Atari's. The tests' driver, which isn't good, just about makes it.
 
 ## To check on hardware
-- A race for two with eight cars each (Neon City): is it still smooth?
+- A race for two in the shared traffic, Neon City above all: is it still smooth? Does it feel like one road?
 
 ## Bugs worth remembering
 - **Engine and tyres made no sound**: the PSG holds a note only at levels no louder than its attack's, which was silent. The recordings measured then

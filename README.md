@@ -33,7 +33,7 @@ For one player, or against the computer, both sets of keys work, and Enter is th
 
 **One player.** Reach the gate before time runs out. Each gate adds time, and pays 100 points for every second left. After the sixth stage they come round again, with less time and more traffic. Passing a car pays 100 points, more for each pass in a row, and double if it's close. Lift off for bends: the tyres scrub, then squeal and smoke as they let go. Running into the back of a car costs half its speed. A tree or a sign stops you. The five best scores are saved.
 
-**Against the computer, or two players.** A race to the gate, the best of three. Being 200 segments ahead wins too. Choose a road with left and right, and hear its tune; the race starts when everybody has pressed A (or Space, or Enter). The roads are the one-player game's, in the same order and with as much traffic. Side by side you can shove each other, and steering into it shoves harder.
+**Against the computer, or two players.** A race to the gate, the best of three. Being 200 segments ahead wins too. Choose a road with left and right, and hear its tune; the race starts when everybody has pressed A (or Space, or Enter). Each has a clock, and drives on to the gate for a time of their own. The computer is EASY, NORMAL or HARD: choose with up and down. The roads are the one-player game's, in the same order and with as much traffic, and both of you are in the same traffic. Side by side you can shove each other, and steering into it shoves harder.
 
 ## Sound
 

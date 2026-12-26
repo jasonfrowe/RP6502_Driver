@@ -24,8 +24,8 @@ ROM, EMU = BUILD / "RP6502_Driver.rp6502", BUILD / "rp6502-emu"
 
 TITLE, COUNT, RACE, OVER, ENTRY, PAUSE, WAIT, READY, DUEL, HOME = range(10)  # src/game.h
 # Offsets in player_t
-STEER, SPEED, POS, PX, CRASH, HURT, OFFR, SKID = 0, 1, 3, 7, 17, 18, 20, 21
-NCAR = 18
+STEER, SPEED, POS, PX, CRASH, HURT, OFFR, SKID, TIME = 0, 1, 3, 7, 17, 18, 20, 21, 27
+NCAR = 17
 CARS_X = 6 * NCAR  # in cars_t; and then where to
 
 
@@ -186,7 +186,7 @@ def duel_two(g):
     """Two people, on the keyboard; the first to be 200 segments ahead wins, and twice is the match"""
     g.duel("space", "enter").get("who", "who").get("me", "me+22").get("other", "other+22")
     g("press space", "run 300").shot("ahead")
-    g("run 1200").state(HOME, 3000).get("one", "wins", 2)("release space", "run 130").tap().state(WAIT, 60).shot("next")
+    g("run 1200").state(HOME, 3000).get("one", "wins", 2)("release space", "run 150").tap().state(WAIT, 60).shot("next")
     r = g.run()
     assert autop(r) == (0, 0) and r["one"] == 1, r
 
@@ -217,15 +217,131 @@ def duel_fog(g):
     assert r["b"] - r["a"] >= 580, f"{r['b'] - r['a']} pictures in 1200 frames"
 
 
+def look(g, i):
+    """The road for two, for seen()"""
+    g.get(f"who{i}", "who").get(f"me{i}", f"me+{POS}", 4).get(f"other{i}", f"other+{POS}", 4).get(f"cars{i}", "cars", 4 * NCAR).get(f"off{i}", f"cars+{9 * NCAR}", NCAR)
+
+
+def seen(r, i, n):
+    """How far the first player's ahead of the second, and each one's distances to the n cars that may be on the road, or None"""
+    me, other = r[f"me{i}"], r[f"other{i}"]
+    d = [signed(r[f"cars{i}"] >> 32 * k & 0xFFFFFFFF, 4) for k in range(n)]
+    off = [r[f"off{i}"] >> 8 * k & 255 for k in range(n)]
+    mine = [None if o else v / 65536 for v, o in zip(d, off)]
+    theirs = [None if o else (v + me - other) / 65536 for v, o in zip(d, off)]
+    p = (theirs, mine) if r[f"who{i}"] else (mine, theirs)
+    return (other - me if r[f"who{i}"] else me - other) / 65536, *p
+
+
+def ahead(cars):
+    return sum(c is not None and 0 <= c < 14 for c in cars)
+
+
 def duel_city(g):
-    """The most traffic on two screens, still 30 pictures a second; and while player 1 stands still, the computer always has some in sight"""
-    g.wait(1, 5).tap().state(READY, 60).state(DUEL)("run 400").get("a", "pictures", 2)
+    """The most traffic on two screens, still 30 pictures a second; and while player 1 stands still, the computer always has some in sight.
+    EASY waits, at the traffic's own speed"""
+    g.wait(1, 5).tap("s").tap().state(READY, 60).state(DUEL)("run 400").get("a", "pictures", 2)
     for i in range(20):
-        g("run 60").get(f"cars{i}", f"cars+{4 * NCAR // 2}", 32)
+        g("run 57")
+        look(g, i)
+        g(f"run {1 + i % 3}")       # twice, as one may be read while swap_me() is at work
+        look(g, 100 + i)
     r = g.get("b", "pictures", 2).shot("race").run()
-    seen = [sum(0 <= int.from_bytes(r[f"cars{i}"].to_bytes(32, "little")[k:k + 4], "little", signed=True) < 14 << 16 for k in range(0, 32, 4)) for i in range(20)]
-    assert min(seen) >= 1 and sum(seen) >= 60, seen
-    assert r["b"] - r["a"] >= 580, f"{r['b'] - r['a']} pictures in 1200 frames"
+    n = [max(ahead(seen(r, k, 16)[2]) for k in (i, 100 + i)) for i in range(20)]
+    assert min(n) >= 1 and sum(n) >= 60, n
+    assert r["b"] - r["a"] >= 565, f"{r['b'] - r['a']} pictures in 1179 frames"
+
+
+def times(r):
+    """Each one's, in seconds"""
+    return tuple(v / 30 for v in ((r["other"], r["me"]) if r["who"] else (r["me"], r["other"])))
+
+
+def duel_behind(g):
+    """A car that comes from behind waits, if there's no lane free of a player who's standing still, and isn't driven through them"""
+    # player 1 goes a little way and stops, at -36, between two lanes; player 2 is still at the start, so what's between the two stays
+    g.wait(2, 0).tap("space").tap("enter").state(READY, 60).state(DUEL)("press space", "run 200", "release space", "run 260")
+    # the first car: a segment behind, in the lane on the left, at 27. More than once, as view() puts back where they were
+    for _ in range(5):
+        g("poke cars 0 0 255 255", f"poke cars+{4 * NCAR} 0 27", f"poke cars+{CARS_X} 194", f"poke cars+{CARS_X + NCAR} 194", f"poke cars+{9 * NCAR} 0", "run 1")
+    for i in range(30):
+        g("run 5")
+        look(g, i)
+        g.get(f"x{i}", f"cars+{CARS_X}")
+    r = g.run()
+    d = [(seen(r, i, 12)[1][0], signed(r[f"x{i}"], 1)) for i in range(30)]
+    d = [(a, x) for a, x in d if a is not None and abs(a) < 3]      # (the rest are read while the players change over)
+    assert len(d) > 15 and all(a < 0 for a, x in d), d
+
+
+def level(which, least, most):
+    def test(g):
+        """The computer alone on RED MESA, where nobody can do better than 62 seconds: how long it takes at this level"""
+        g.wait(1, 1)
+        for _ in range(which):
+            g.tap("w")
+        g.shot("choice")("poke debug_bot 2").get("level", "level").tap().state(READY, 60).state(DUEL)
+        r = g.state(HOME, 6000).get("who", "who").get("me", f"me+{TIME}", 2).get("other", f"other+{TIME}", 2).run()
+        assert r["level"] == (1 + which) % 3 and least <= times(r)[1] <= most, (r, times(r))
+    return test
+
+
+def duel_time(g):
+    """The tests' driver against the computer: the first home wins, and the other drives on for a time of their own"""
+    g.wait(1, 0)("poke debug_bot 1").tap().state(READY, 60).state(DUEL)("run 1200").shot("race")
+    g("wait after 4 5000").get("early", "state").shot("first").state(HOME, 2000)("run 140").shot("both")
+    r = g.get("who", "who").get("me", f"me+{TIME}", 2).get("other", f"other+{TIME}", 2).get("wins", "wins", 2).run()
+    a, b = times(r)
+    assert r["early"] == DUEL and a > 50 and b > 50 and r["wins"] == (1 if a < b else 256), (r, a, b)
+
+
+def duel_share(g):
+    """The traffic is the same for both, whether they're side by side, one stops, or catches up; it comes and goes out of their sight"""
+    g.wait(2, 1).tap("space").tap("enter").state(READY, 60)("press space", "press enter").state(DUEL)
+    steps = 0
+    for what, n in (("run 0", 60), ("release space", 70), ("press space", 60), ("release enter", 110)):
+        g(what)
+        for _ in range(n):
+            g("run 4")
+            look(g, steps)
+            g.get(f"v{steps}", f"me+{SPEED + 1}").get(f"w{steps}", f"other+{SPEED + 1}")
+            steps += 1
+        g.shot(what.replace(" ", "-"))
+    r = g.run()
+    last, bad, gaps, few = None, [], [], 0
+    for i in range(steps):
+        gap, *both = seen(r, i, 12)
+        gaps.append(gap)
+        for p in range(2):
+            for k in range(12):
+                if not last:
+                    continue
+                was, now = last[p][k], both[p][k]
+                if now is None:
+                    if was is not None and 0 <= was < 13:
+                        bad.append((i, p, k, was, now))
+                    continue
+                # It may be read while swap_me() is at work, and some cars are the other player's still: off by the gap
+                may = [now, now + gap, now - gap]
+                if was is None:
+                    if all(0 <= v < 13 for v in may):
+                        bad.append((i, p, k, was, now))
+                    continue
+                if abs(now - was) > 2.2:
+                    now = both[p][k] = min(may, key=lambda v: abs(v - was))
+                if (0 <= was < 13 or 0 <= now < 13) and abs(now - was) > 2.2:
+                    # is it still there the next time? If not, it was the reading: the players' places change over a byte at a time
+                    then = seen(r, i + 1, 12)[1 + p][k] if i + 1 < steps else None
+                    if then is not None and abs(then - was) < 3:
+                        both[p][k] = was
+                    else:
+                        bad.append((i, p, k, was, now))
+        v = (r[f"w{i}"], r[f"v{i}"]) if r[f"who{i}"] else (r[f"v{i}"], r[f"w{i}"])
+        few += any(s >= 34 and ahead(p) == 0 for s, p in zip(v, both))   # from a slow one, traffic drives away
+        last = both
+    assert not bad, bad[:5]
+    assert max(gaps) > 5 and min(gaps) < -20, (min(gaps), max(gaps))
+    assert few < steps / 50, f"nobody ahead {few} of {steps} times"
 
 
 def duel_back(g):
@@ -247,7 +363,7 @@ def duel_back(g):
     assert g.rms("wait") > .01, g.rms("wait")
 
 
-TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, crash=crash, bump=bump, pause=pause, scores=scores, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
+TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, scores=scores, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
              **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)})
 
 

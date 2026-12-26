@@ -70,10 +70,10 @@ static void bucket(void)
 {
     for (uint8_t k = 0; k <= kmax + 1; k++)
         first[k] = 0;
-    for (uint8_t i = car_lo; i <= car_hi; i++) {
+    for (uint8_t i = 0; i <= car_hi; i++) {
         int32_t from = cars.ahead[i] + (uint16_t)me.pos;
-        int16_t ahead = (int16_t)(cars.ahead[i] >> 8), k = (int16_t)(from >> 16);
-        if (ahead <= -112)      /* behind the screen's edge, out of sight */
+        int16_t k = (int16_t)(from >> 16);
+        if (cars.ahead[i] <= -GONE) /* behind the screen's edge, out of sight */
             continue;
         if (k < 0)
             k = 0;

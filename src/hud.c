@@ -341,16 +341,23 @@ void hud_two(void)
         return;
     turn++;
     if (turn & 1)
-        swap_me();
+        swap_only();
     uint8_t row = who ? 9 : 1;
     if (turn & 2) {
         text_num(row, 31, kmh(), 3, ' ', C_WHITE);
-        bool ahead = me.pos >= other.pos;
-        if (state != ST_WAIT && state != ST_READY)
+        if (state != ST_WAIT && state != ST_READY) {
+            bool ahead = me.pos >= other.pos;
+            if (me.time || other.time) /* whoever's home has stopped */
+                ahead = me.time && (!other.time || me.time <= other.time);
             text_put(row, 16, ahead ? "1ST" : "2ND", ahead ? C_GREEN : C_GREY);
+            uint16_t t = (me.time ? me.time : race_t) / 3; /* 30 steps a second */
+            text_num(row, 4, t / 10, 3, ' ', me.time ? C_YELLOW : C_WHITE);
+            text_char(row, 7, '.', me.time ? C_YELLOW : C_WHITE);
+            text_num(row, 8, t % 10, 1, ' ', me.time ? C_YELLOW : C_WHITE);
+        }
     } else {
         bar(row, 20, 6, C_TROUGH);
     }
     if (turn & 1)
-        swap_me();
+        swap_only();
 }

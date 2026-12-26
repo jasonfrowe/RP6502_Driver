@@ -55,8 +55,21 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
 - `tools/gen_art.py` writes `src/gen/assets.h`, and sizes in `stage_t` and `stage_pal_t` must match it.
 
 ## Two players
-- `me` is whoever's turn it is, and `swap_me()` changes over. Their traffic is `cars` from `car_lo` to `car_hi`, the last being the other player.
+- `me` is whoever's turn it is, and `swap_me()` changes over. `cars.ahead` is always from `me`, so it shifts them all; `swap_only()` doesn't, for code
+  that doesn't look at the cars. A test that reads between two frames may catch it halfway: see `duel_share`.
+- They share the traffic: `traffic_two()` moves it once a step, then `traffic()` is each player's own part. The other car is after it, at `car_hi`.
+  There are as many ahead of the leader as one player has. What they pass is there for the one behind, who gets some of their own when `FAR_AHEAD` back.
+  `past` means not on the road. **A car may come or go only where neither can see it.** Test: `duel_share`.
+- A car from behind goes round a player or waits, `go_round()`. Cars nobody sees come slowly nearer, or the road empties after a crash. Test of the first: `duel_behind`.
+- `int` has 16 bits: `-0x8000` is +32768. Write distances with `SEGS()`.
 - The road's memory is 256 segments, so nobody may be more than `LEAD` ahead.
 - `versus`: the computer drives the second car, and player 1 has all the keys. Otherwise both must press A before a race.
-- Each has as much traffic as one player has on that road (`cars_mine()`), and the other car after it, at `car_hi`.
-- The computer eases off when it leads, to about the speed of traffic, which then stays ahead out of its sight: `traffic()` slows down those it can't see. Test: `duel_city`.
+- **The computer drives by the players' rules, as the user insists**: `ai()` only turns the wheel and works the pedals, and `drive()` does the rest, with the same grip,
+  skids, shoulder and scenery. It stays between the kerbs.
+- Its levels are `skills[]` in `two.c`, tuned by the time of a race, not by bumps (the user's choice). On an empty road the rules allow 58, 63, 63, 60, 65 and 73 s,
+  road by road. Alone in traffic HARD takes 65, 68, 66, 66, 69 and 72, NORMAL 69, 74, 71, 68, 73 and 74. The user's clean runs: 70, 72, 66-68, 70, 70 and 72, and NORMAL
+  is to be about 2 s behind those. On HARD the user / the computer: 66.2/65.5, 69.8/69.5, 70.1/70.7, 71.5/68.2, 68.9/67.0, 72.9/69.5. **The user
+  is happy with both levels: leave them.** In NEON CITY both take bends faster (`care`), as people do. The `duel_` test of each level times one road, with `debug_bot` 2:
+  a lead of 200 doesn't end it then. Change how it drives, or the traffic, and time them all again.
+- `me.time` is a player's own time, in steps, once they're home. The race goes on for the other (`after`), until they're home too or the winner presses A.
+- On EASY it eases off when it leads, to about the speed of traffic, which then stays ahead out of its sight: `traffic_two()` slows down those neither can see. Test: `duel_city`.

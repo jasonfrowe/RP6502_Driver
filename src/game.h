@@ -74,11 +74,13 @@ typedef struct
     bool offr, skid, autop, crleft;
     bool gas, brake;
     uint8_t tyres;   /* what they sound like: a loop of sfx.h's, or 0 */
+    uint16_t time;   /* in a race for two: when we came through the gate, in steps, or 0 */
 } player_t;
 
 extern player_t me, other; /* whose turn it is, and in a race for two, the other one */
 extern uint8_t who;        /* 0 or 1: me */
-void swap_me(void);
+void swap_me(void);        /* and the traffic's distances are from the new me */
+void swap_only(void);      /* they stay as they were: for a look at the other player */
 
 #define VMAX 48
 #define SPEED_HI(p) ((uint8_t)((p).speed >> 8))
@@ -89,19 +91,20 @@ void swap_me(void);
 
 /* ---- traffic (game.c) ---- */
 
-#define NCAR 18 /* six to nine for one player; for two, six to eight each and the other player's car */
-#define SET (NCAR / 2)
+#define NCAR 17 /* six to nine for one player; for two, six to eight around each and the other player's car */
+#define SEGS(n) ((int32_t)(n) << 16)
+#define GONE 0x7000 /* so far behind us, a car is out of sight */
 typedef struct
 {
-    int32_t ahead[NCAR];  /* 16.16 segments from us */
+    int32_t ahead[NCAR];  /* 16.16 segments from me */
     uint16_t speed[NCAR]; /* as ours */
     int8_t x[NCAR], to[NCAR];
     uint8_t kind[NCAR];   /* 1: a lorry. 128: the other colour */
-    bool past[NCAR];
+    bool past[NCAR];      /* for two players: it's not on the road */
 } cars_t;
 extern cars_t cars;
-extern uint8_t car_lo, car_hi; /* whose turn it is: their cars, the first and the last */
-void cars_mine(void);          /* sets those */
+extern uint8_t car_hi;         /* the last of them: for two, the other player */
+void cars_mine(void);          /* sets that */
 
 enum { ST_TITLE, ST_COUNT, ST_RACE, ST_OVER, ST_ENTRY, ST_PAUSE, ST_WAIT, ST_READY, ST_DUEL, ST_HOME };
 extern uint8_t state;
@@ -112,10 +115,15 @@ void set_state(uint8_t s);
 
 void drive(void);
 void traffic(void);
+void traffic_two(void);    /* a step for all of it, before the players' */
+void traffic_two_start(void);
 void car_new(uint8_t i);
 uint8_t gap(int8_t x); /* from us to there, across the road */
+void bot(void);       /* the tests' driver */
 void tyres(void);     /* plays the louder of the players' */
 void bumped(uint8_t speed_hi);
+int16_t push(void);  /* how far the bend moves us in a step, 1/256 pixel, if the tyres hold: that's to GRIP */
+#define GRIP 256
 void game_init(void);
 void title_enter(void);
 void pause_text(uint8_t row, const char *go);
@@ -124,8 +132,10 @@ extern uint8_t rng_u8(void);
 
 /* two.c */
 extern uint8_t ai_cap; /* how fast the computer's car cares to go */
+extern bool ai_waits;  /* it eases off when it leads */
 void wait_enter(bool computer);
 void two_step(void);
+extern uint16_t race_t; /* steps since GO */
 void rival(void); /* the other player's car, as the last of our traffic */
 
 /* ---- multiplying (core.s) ---- */

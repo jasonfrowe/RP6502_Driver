@@ -9,14 +9,14 @@
 #include "music.h"
 #include "sfx.h"
 
-#define GRIP 256 /* the most the tyres hold in a bend, 1/256 pixel a step */
 #define KERB 96
 #define WALL 165 /* the shoulder's end */
+#define FAR_AHEAD 24 /* segments: no traffic beyond */
 
 player_t me, other;
 uint8_t who;
 cars_t cars;
-uint8_t car_lo, car_hi;
+uint8_t car_hi;
 uint8_t state;
 uint16_t st_t;
 bool two, versus;
@@ -40,7 +40,7 @@ void set_state(uint8_t s)
     st_t = 0;
 }
 
-void swap_me(void)
+void swap_only(void)
 {
     uint8_t *a = (uint8_t *)&me, *b = (uint8_t *)&other;
     for (uint8_t i = 0; i < sizeof(me); i++) {
@@ -49,15 +49,26 @@ void swap_me(void)
         b[i] = t;
     }
     who ^= 1;
-    cars_mine();
 }
 
-/* One player has six cars to pass at first, and nine in the second round. For two it's the same, each, and the other player's is one more */
+void swap_me(void)
+{
+    int32_t d = (int32_t)(me.pos - other.pos);
+    if (d) {
+        for (uint8_t i = 0; i < car_hi; i++) {
+            if (!cars.past[i])
+                cars.ahead[i] += d;
+        }
+    }
+    swap_only();
+}
+
+/* One player has six cars to pass at first, and nine in the second round. For two there may be as many ahead of each, and the
+ * other player's is one more */
 void cars_mine(void)
 {
     uint8_t n = round_ ? 8 : 5 + stage / 2;
-    car_lo = who && two ? SET : 0;
-    car_hi = two ? car_lo + n + 1 : n;
+    car_hi = two ? 2 * (n + 1) : n;
 }
 
 static uint8_t px_abs(void)
@@ -107,7 +118,7 @@ void bumped(uint8_t speed_hi)
 static void new_seg(void)
 {
     me.lastseg = (uint8_t)SEG(me);
-    if (me.autop)
+    if (me.autop && state != ST_DUEL)
         return;
     if (!two)
         add(2);
@@ -123,12 +134,17 @@ static void new_seg(void)
 }
 
 /* A bend pushes out, by its curve and the speed squared; more than the tyres can hold, and they slide: nine times as far */
-static void bend(void)
+int16_t push(void)
 {
     uint8_t v = SPEED_HI(me);
     uint8_t t = (uint8_t)((uint16_t)(mulu(v, (uint16_t)v * 8)) >> 8) >> 2;
     t += t >> 1;
-    int32_t f = mul(t_curve[(uint8_t)(me.lastseg + 1)], t) >> 8;
+    return (int16_t)(mul(t_curve[(uint8_t)(me.lastseg + 1)], t) >> 8);
+}
+
+static void bend(void)
+{
+    int16_t f = push();
     uint16_t size = (uint16_t)(f < 0 ? -f : f);
     me.skid = size >= GRIP;
     if (size >= GRIP * 3 / 4)   /* they complain before they let go */
@@ -139,6 +155,30 @@ static void bend(void)
         me.px += size;
     else
         me.px -= size;
+}
+
+/* The gas, the brake, or neither. (On its own as the compiler can't manage it in drive()) */
+static NOINLINE void pedals(void)
+{
+    uint8_t v = SPEED_HI(me);
+    bool gas = me.gas;
+    if (state == ST_OVER || state == ST_ENTRY || state == ST_HOME || me.time) {
+        slower(2 * 88);
+        return;
+    }
+    if (me.brake) {
+        slower(2 * 170);
+        return;
+    }
+    if (me.autop && state != ST_DUEL) /* (in a race, the computer works the pedals as we do) */
+        gas = !two || v < ai_cap;
+    if (!gas) {
+        slower(2 * 88);
+        return;
+    }
+    me.speed += (uint16_t)(VMAX + 10 - v) * 2;
+    if (me.speed > VMAX << 8)
+        me.speed = VMAX << 8;
 }
 
 /* A step of our car. autop: it drives itself */
@@ -159,28 +199,15 @@ void drive(void)
         if (me.hurt) {          /* bumped: the gas does nothing for a while. The wheel still does */
             me.hurt--;
         } else {
-            uint8_t v = SPEED_HI(me);
-            bool over = state == ST_OVER || state == ST_ENTRY || state == ST_HOME;
-            bool gas = me.gas;
-            if (me.autop)
-                gas = !two || v < ai_cap;
-            if (!over && !me.autop && me.brake) {
-                slower(2 * 170);
-            } else if (!over && gas) {
-                me.speed += (uint16_t)(VMAX + 10 - v) * 2;
-                if (me.speed > VMAX << 8)
-                    me.speed = VMAX << 8;
-            } else {
-                slower(2 * 88);
-            }
+            pedals();
         }
         me.offr = px_abs() >= KERB + 8;
         if (me.offr && !me.skid && SPEED_HI(me) >= 18) /* sliding, nothing slows it: it goes on into what's there */
             slower(2 * 230);
-        if (!me.autop) {
+        if (!me.autop || state == ST_DUEL) { /* (the computer has turned its wheel in ai(), and its tyres hold no better) */
             me.px += mul(me.steer, SPEED_HI(me)) >> 1;
             bend();
-        } else if (state != ST_DUEL) { /* it finds the middle by itself, and shows its wheel turned. (In a race, ai() has steered) */
+        } else {                /* it finds the middle by itself, and shows its wheel turned */
             me.skid = false;
             me.steer = (int8_t)(t_curve[(uint8_t)(me.lastseg + 1)] >> 6);
             me.px -= me.px / 64;
@@ -222,7 +249,7 @@ void drive(void)
 
 void tyres(void)
 {
-    uint8_t t = two && other.tyres > me.tyres ? other.tyres : me.tyres;
+    uint8_t t = two && !versus && other.tyres > me.tyres ? other.tyres : me.tyres;
     sfx_loop(state == ST_COUNT || state == ST_RACE || state == ST_OVER || state == ST_READY || state == ST_DUEL ? t : 0);
 }
 
@@ -248,39 +275,68 @@ NOINLINE void car_new(uint8_t i)
         cars.kind[i] &= 0x80;
 }
 
-uint8_t gap(int8_t x)
+static uint8_t between(int8_t x, int16_t px)
 {
-    int16_t d = x - PX(me);
+    int16_t d = x - px;
     if (d < 0)
         d = -d;
     return d > 255 ? 255 : (uint8_t)d;
 }
 
-/* Car i goes to the next lane, if there's room. From the middle one, it's likely to be ours */
-static NOINLINE void change(uint8_t i)
+uint8_t gap(int8_t x)
 {
-    if (gap(cars.x[i]) < 30 && (rng_u8() & 128)) /* it's in our way: half of them get out of it */
-        return;
-    uint8_t to = 1;
-    if (!cars.x[i]) {
-        if (stage && px_abs() >= 30)
-            to = me.px < 0 ? 0 : 2;
-        else
-            to = rng_u8() & 2;
-    }
-    int8_t x = lanes[to];
-    if (cars.ahead[i] < (int32_t)4 << 16 && gap(x) < 50) /* near us, it doesn't come into our way: that wouldn't be fair */
-        return;
-    int8_t h = (int8_t)(cars.ahead[i] >> 16);
-    for (uint8_t o = car_lo; o <= car_hi; o++) {
+    return between(x, PX(me));
+}
+
+/* Is there a car in the way of car i, in that lane? */
+static NOINLINE bool room(uint8_t i, int8_t x)
+{
+    int16_t h = (int16_t)(cars.ahead[i] >> 16);
+    for (uint8_t o = 0; o <= car_hi; o++) {
         if (o == i || cars.to[o] != x)
             continue;
         int16_t d = (int16_t)(cars.ahead[o] >> 16) - h;
         if (d >= -2 && d <= 2)
-            return;             /* there's one there */
+            return false;
     }
+    return true;
+}
+
+/* Car i goes to the next lane, if there's room. From the middle one, it's likely to be that of who's behind it, at px */
+static NOINLINE void change(uint8_t i, int16_t px)
+{
+    if (between(cars.x[i], px) < 30 && (rng_u8() & 128)) /* it's in their way: half of them get out of it */
+        return;
+    uint8_t to = 1;
+    if (!cars.x[i]) {
+        if (stage && (px >= 30 || px <= -30))
+            to = px < 0 ? 0 : 2;
+        else
+            to = rng_u8() & 2;
+    }
+    int8_t x = lanes[to];
+    /* near us, it doesn't come into our way: that wouldn't be fair */
+    if (cars.ahead[i] < SEGS(4) && cars.ahead[i] > -SEGS(3) && gap(x) < 50)
+        return;
+    if (two) {
+        int32_t b = cars.ahead[i] - (int32_t)(other.pos - me.pos);
+        if (b < SEGS(4) && b > -SEGS(3) && between(x, PX(other)) < 50)
+            return;
+    }
+    if (!room(i, x))
+        return;
     cars.to[i] = x;
     cars.speed[i] = (uint16_t)(lane_v[to] + round_ + stage) << 8 | (uint8_t)cars.speed[i];
+}
+
+/* Car i, across the road to its lane; when it's there, and h segments ahead of who's behind it, at px, it may choose another */
+static void across(uint8_t i, uint8_t h, int16_t px)
+{
+    int8_t d = cars.to[i] - cars.x[i], c = (int8_t)cstep;
+    if (d)
+        cars.x[i] += d > c ? c : d < -c ? -c : d;
+    else if (h >= 2 && h < 14 && rng_u8() < swap)
+        change(i, px);
 }
 
 /* Car i is right in front of us */
@@ -323,39 +379,150 @@ static void traffic_level(void)
 
 void traffic(void)
 {
+    if (two) {                  /* the cars have had their step: this is ours */
+        for (uint8_t i = 0; i < car_hi; i++) {
+            if (cars.past[i])
+                continue;
+            int32_t a = cars.ahead[i] -= (int32_t)me.speed * 2;
+            if (a >= 0 && a < 0x5000)
+                touch(i);
+        }
+        return;
+    }
     if (chain_t && !(chain_t -= 2))
         chain = 0;
     traffic_level();
-    uint8_t last = two ? car_hi - 1 : car_hi; /* (for two, the last is the other player) */
-    for (uint8_t i = car_lo; i <= last; i++) {
+    for (uint8_t i = 0; i <= car_hi; i++) {
         int32_t a = cars.ahead[i] + ((int32_t)cars.speed[i] - me.speed) * 2;
-        if (a >= (int32_t)24 << 16) /* it's leaving us behind: it waits, out of sight */
-            a -= (int32_t)1 << 16;
+        if (a >= SEGS(FAR_AHEAD)) /* it's leaving us behind: it waits, out of sight */
+            a -= SEGS(1);
         cars.ahead[i] = a;
-        /* The computer eases off for a player who's behind, and would never catch these: out of sight, they slow down for it */
-        if (two && me.autop && a >= (int32_t)CARSEE << 16 && SPEED_HI(me) >= 28 && cars.speed[i] + (4 << 8) > me.speed)
-            cars.speed[i] = me.speed - ((uint16_t)(6 + (i & 3)) << 8);
         if (a < 0) {
             if (!cars.past[i]) {
                 cars.past[i] = true;
                 if (!me.autop)
                     passed(i);
             }
-            if (a < -0x7000)    /* out of sight: it's somewhere ahead now */
+            if (a < -GONE)      /* out of sight: it's somewhere ahead now */
                 car_new(i);
             continue;
         }
-        int8_t d = cars.to[i] - cars.x[i];
-        uint8_t h = (uint8_t)(a >> 16);
-        if (d) {
-            int8_t c = (int8_t)cstep;
-            cars.x[i] += d > c ? c : d < -c ? -c : d;
-        } else if (h >= 2 && h < 14 && rng_u8() < swap) {
-            change(i);
-        }
+        across(i, (uint8_t)(a >> 16), PX(me));
         if (a < 0x5000)
             touch(i);
     }
+}
+
+/*
+ * Two players share the traffic. There's as much ahead of whoever leads as one player has, and what they pass is there for the
+ * other. If that one's far behind, some is put on the road for them too. Cars come and go only where neither can see them: that's
+ * from CARSEE segments ahead, and just behind.
+ */
+static void leave(uint8_t i)
+{
+    cars.past[i] = true;
+    cars.ahead[i] = -SEGS(4096);
+}
+
+void traffic_two_start(void)
+{
+    cars_mine();
+    for (uint8_t i = 0; i < NCAR; i++) {
+        car_new(i);
+        if (i < car_hi / 2)
+            cars.ahead[i] = SEGS(6 + 2 * i) | (cars.ahead[i] & 0xFFFF); /* spread out, 2 apart */
+        else
+            leave(i);
+    }
+}
+
+/* Where a player is across the road; or will be, when they're back on it after a crash */
+static int16_t across_at(const player_t *p)
+{
+    if (p->crash && p->crash < 90)
+        return p->crleft ? -50 : 50;
+    return PX(*p);
+}
+
+/* A car that comes from behind, a segments ahead of a player, goes round them. If it can't, or not in time, it waits behind them, out
+ * of sight: nobody's driven through. How far it goes back for that */
+static int32_t go_round(uint8_t i, int32_t a, const player_t *p)
+{
+    int32_t gains = ((int32_t)cars.speed[i] - p->speed) * 2;
+    if (a < -SEGS(7) || a >= SEGS(1) / 2 || (a >= 0 && a >= gains)) /* far behind, or in front already */
+        return 0;
+    int16_t px = across_at(p);
+    if (gains > 0 && between(cars.to[i], px) < 48) {
+        int8_t x = cars.to[i] ? 0 : px > 0 ? lanes[0] : lanes[2];
+        if (between(x, px) >= 48 && room(i, x))
+            cars.to[i] = x;
+    }
+    if (a <= -SEGS(1) / 2 || between(cars.x[i], px) >= 46)
+        return 0;
+    int32_t back = gains > 0 ? gains + 0x400 : 0;
+    if (a - back > -0x1000)
+        back = a + 0x1000;
+    return back;
+}
+
+void traffic_two(void)
+{
+    traffic_level();
+    int32_t apart = (int32_t)(other.pos - me.pos);
+    uint8_t n = car_hi / 2, first = 0, second = 0, spare = NCAR;
+    for (uint8_t i = 0; i < car_hi; i++) {
+        if (cars.past[i]) {
+            spare = i;
+            continue;
+        }
+        int32_t a = cars.ahead[i] + (int32_t)cars.speed[i] * 2, b = a - apart; /* ahead of me, and of the other */
+        if (a >= SEGS(FAR_AHEAD) && b >= SEGS(FAR_AHEAD)) { /* it's leaving both behind: it waits */
+            a -= SEGS(1);
+            b -= SEGS(1);
+            if (cars.to[i] == lanes[0]) { /* in the fast lane, whoever leads might never catch it */
+                cars.x[i] = cars.to[i] = lanes[1 + (i & 1)];
+                cars.speed[i] = (uint16_t)(lane_v[1 + (i & 1)] + stage) << 8 | (uint8_t)cars.speed[i];
+            }
+        }
+        int32_t back = go_round(i, a, &me) + go_round(i, b, &other);
+        /* where nobody sees them, they come nearer, or those who take the bends no faster than the traffic would have the road to themselves */
+        if ((a >= SEGS(CARSEE + 1) || a < -GONE) && (b >= SEGS(CARSEE + 1) || b < -GONE))
+            back += 0x600;
+        a -= back;
+        b -= back;
+        cars.ahead[i] = a;
+        if ((a < -GONE || a >= SEGS(FAR_AHEAD)) && (b < -GONE || b >= SEGS(FAR_AHEAD))) {
+            leave(i);
+            continue;
+        }
+        bool lead = apart < 0;  /* I am in front */
+        int32_t l = lead ? a : b, f = lead ? b : a;
+        if (l >= 0)
+            first++;
+        if (f >= 0 && f < SEGS(FAR_AHEAD))
+            second++;
+        /* The computer eases off for a player who's behind, and would never catch these: where neither can see, they slow down for it */
+        if (ai_waits && other.autop && b >= SEGS(CARSEE) && (a >= SEGS(CARSEE) || a < -GONE) && SPEED_HI(other) >= 28 && cars.speed[i] + (4 << 8) > other.speed)
+            cars.speed[i] = other.speed - ((uint16_t)(6 + (i & 3)) << 8);
+        /* who's right behind it? */
+        if (l >= 0)
+            across(i, (uint8_t)(l >> 16), lead ? PX(me) : PX(other));
+        else
+            across(i, f >= 0 ? (uint8_t)(f >> 16) : 0, lead ? PX(other) : PX(me));
+    }
+    if (spare == NCAR)
+        return;
+    int32_t from = apart > 0 ? apart : 0;   /* whoever leads, from me */
+    bool behind = first >= n;
+    if (behind) {
+        if (second >= n || (apart < SEGS(18) && apart > -SEGS(18)))
+            return;
+        from = apart > 0 ? 0 : apart;
+    }
+    car_new(spare);
+    if (behind && apart < SEGS(FAR_AHEAD) && apart > -SEGS(FAR_AHEAD)) /* between the two there's only a little that neither sees */
+        cars.ahead[spare] = SEGS(15) | (cars.ahead[spare] & 0xFFFF);
+    cars.ahead[spare] += from;
 }
 
 /* ---- the states, for one player ---- */
@@ -633,7 +800,7 @@ void game_init(void)
 }
 
 /* A bot for the tests: it steers against the bend, to a lane that's free, and lifts off for the hard ones */
-static void bot(void)
+void bot(void)
 {
     int16_t c = t_curve[(uint8_t)(me.lastseg + 1)] >> 6, soon = t_curve[(uint8_t)(me.lastseg + 8)] >> 6;
     if (soon < 0)
@@ -642,7 +809,7 @@ static void bot(void)
     uint8_t best = 0;
     for (uint8_t l = 0; l < 3; l++) {
         uint8_t room = 40;
-        for (uint8_t i = car_lo; i <= car_hi; i++) {
+        for (uint8_t i = 0; i <= car_hi; i++) {
             int8_t d = cars.to[i] - lanes[l];
             int16_t a = (int16_t)(cars.ahead[i] >> 14);
             if (d > -45 && d < 45 && a > -1 && a < room)

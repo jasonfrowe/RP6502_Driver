@@ -98,7 +98,7 @@ void engine_traffic(void)
         return;
     uint8_t near = 255;
     uint16_t best = 0x0300;     /* 8.8 segments */
-    for (uint8_t i = car_lo; i <= car_hi; i++) {
+    for (uint8_t i = 0; i <= car_hi; i++) {
         int16_t a = (int16_t)(cars.ahead[i] >> 8);
         if (a < 0)
             a = -a;
