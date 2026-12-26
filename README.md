@@ -55,3 +55,7 @@ The pictures and music are drawn and written by scripts, and what they make is i
 On each push to `main`, `.github/workflows/web.yml` builds the game and publishes the web player to GitHub Pages.
 
 The manual's text is `docs/manual/manual.html`; `tools/make_manual.py` takes its pictures from the built game and prints the PDF.
+
+## Licence
+
+GPL-3.0: see [LICENSE](LICENSE). The Picocomputer SDK's own files in `tools/` keep their licences: `tools/rp6502.py` names its own.
