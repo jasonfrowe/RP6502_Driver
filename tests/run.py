@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Runs the tests in the emulator, six at a time: well under a minute.
+
+  tests/run.py              everything
+  tests/run.py gate pads    some; --list names them
+  tests/run.py --out DIR    keeps the screenshots there
+
+A test writes an emulator script with a Game's help; `wait` and `peek` in it check as it goes. What it dumps is checked after."""
+
+import argparse
+import array
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "build/llvm-mos/release/RP6502_Driver"
+ROM, EMU = BUILD / "RP6502_Driver.rp6502", BUILD / "rp6502-emu"
+
+TITLE, COUNT, RACE, OVER, ENTRY, PAUSE, WAIT, READY, DUEL, HOME = range(10)  # src/game.h
+# Offsets in player_t
+STEER, SPEED, POS, PX, CRASH, HURT, OFFR, SKID = 0, 1, 3, 7, 17, 18, 20, 21
+CARS_X = 72  # in cars_t; and then where to
+
+
+class Game:
+    def __init__(self, out, name):
+        self.out, self.name, self.s, self.keys, self.heard = Path(out), name, ["seed 3"], [], False
+
+    def __call__(self, *lines):
+        self.s += lines
+        return self
+
+    def tap(self, key="space", then=6):
+        return self(f"press {key}", "run 4", f"release {key}", f"run {then}")
+
+    def state(self, n, frames=600):
+        return self(f"wait state {n} {frames}")
+
+    def race(self, stage=0, bot=1):
+        return self("run 130", f"poke debug_stage {stage}", f"poke debug_bot {bot}").tap().state(COUNT, 60).state(RACE)
+
+    def duel(self, *joins):
+        """The two players' wait, then a race with those who press their gas"""
+        self("run 130").tap("down").tap().state(WAIT, 60)("run 40")
+        for k in joins:
+            self(f"press {k}", "run 4")
+        self.state(READY, 60).state(DUEL)
+        for k in joins:
+            self(f"release {k}")
+        return self
+
+    def get(self, key, what, n=1):
+        """what's n bytes are result[key] afterwards, as a number"""
+        self.keys.append(key)
+        return self(f"dump {what} {n}")
+
+    def shot(self, name):
+        return self(f'shot "{self.out}/{self.name}-{name}.png"')
+
+    def wav(self, name, frames):
+        self.heard = True
+        return self(f'wav "{self.out}/{self.name}-{name}.wav" {frames}')
+
+    def rms(self, name):
+        """Of what was recorded, 1 being full scale"""
+        with wave.open(str(self.out / f"{self.name}-{name}.wav")) as w:
+            a = array.array("h", w.readframes(w.getnframes()))
+        mean = sum(a) / len(a)
+        return (sum((v - mean) ** 2 for v in a) / len(a)) ** .5 / 32768
+
+    def run(self, save=None):
+        path = self.out / f"{self.name}.txt"
+        path.write_text("\n".join(self.s) + "\n")
+        r = subprocess.run([EMU, ROM, *([] if self.heard else ["--mute"]), "--script", path, "--save-file", save or self.out / f"{self.name}.sav"],
+                           capture_output=True, text=True, timeout=100)
+        assert r.returncode == 0, (r.stderr or r.stdout).strip()
+        rows = [l for l in r.stdout.splitlines() if re.fullmatch(r"([0-9A-F]{2} ?)+", l.strip())]
+        assert len(rows) == len(self.keys), r.stdout
+        self.s, keys, self.keys = ["seed 3"], self.keys, []
+        return {k: int.from_bytes(bytes.fromhex(v), "little") for k, v in zip(keys, rows)}
+
+
+def signed(v, n):
+    return v - (1 << 8 * n) if v >> (8 * n - 1) else v
+
+
+def autop(r):
+    """Which of the two drive themselves. me is whoever's turn it was"""
+    return (r["other"], r["me"]) if r["who"] else (r["me"], r["other"])
+
+
+def title(g):
+    """The title drives by itself, and shows the scores in turn"""
+    r = g("run 200").shot("menu")("run 420").shot("scores").get("pos", f"me+{POS}", 4).run()
+    assert r["pos"] > 20 << 16
+
+
+def rate(stage):
+    def test(g):
+        """20 seconds of a stage at 60 pictures a second"""
+        g.race(stage)("run 60").get("a", "pictures", 2)("run 1200").shot("race").get("b", "pictures", 2).get("late", "late", 2)
+        r = g.run()
+        assert r["b"] - r["a"] >= 1180, f"{r['b'] - r['a']} pictures in 1200 frames"
+        assert r["late"] <= 1, f"{r['late']} late pictures"
+    return test
+
+
+def gate(stage):
+    def test(g):
+        """To a gate and through it: the next stage, more time and points, and no slow picture"""
+        g.race(stage)
+        for _ in range(2):
+            g("poke timer 99", "run 1500")
+        g("poke timer 99", f"wait stage {(stage + 1) % 6} 4000").get("round", "round_").get("timer", "timer").shot("gate")
+        r = g("run 300").shot("after").get("late", "late", 2).get("hills", "hill_dn").run()
+        assert r["round"] == (stage == 5) and r["timer"] > 60 and r["late"] <= 1, r
+        assert r["hills"] == 0, r
+    return test
+
+
+def crash(g):
+    """Off the road into a tree, and back on it from a standstill"""
+    g.race(bot=0)("press space", "run 260", "press right", f"wait me+{CRASH} 190 900", "run 4").shot("boom")
+    r = g(f"wait me+{CRASH} 0 250").get("px", f"me+{PX}", 4).get("v", f"me+{SPEED}", 2).run()
+    assert 40 < signed(r["px"], 4) / 256 < 60 and r["v"] < 2000, r
+
+
+def bump(g):
+    """Into the back of a car: half its speed, and it's pushed on"""
+    g.race(bot=0)("press space", "run 240", f"poke cars+{CARS_X} 0", f"poke cars+{CARS_X + 12} 0", "poke cars 0 0 1 0")
+    g(f"wait me+{HURT} 23 60").get("v", f"me+{SPEED}", 2).shot("bump")
+    assert g.run()["v"] >> 8 < 20
+
+
+def pause(g):
+    g.race()("run 100").tap("p").state(PAUSE, 10).get("a", f"me+{POS}", 4)("run 60").shot("paused").get("b", f"me+{POS}", 4)
+    g.tap("p").state(RACE, 10)("run 60").get("c", f"me+{POS}", 4).tap("p").tap("backspace").state(TITLE, 60)
+    r = g.run()
+    assert r["a"] == r["b"] < r["c"], r
+
+
+def scores(g):
+    """Time runs out; a high score's name is entered, and is there the next time"""
+    g.race(bot=0)("poke score 64 31", "poke timer 1").state(OVER, 80).state(ENTRY, 300)("run 40").tap("up")("run 20")
+    g.tap(then=20).tap(then=20).shot("entry").tap().state(TITLE, 60).get("top", "saved+2", 2)
+    save = g.out / "scores.sav"
+    save.unlink(missing_ok=True)        # --out keeps the last run's
+    assert g.run(save)["top"] == 8000
+    assert g("run 60").get("top", "saved+2", 2).get("second", "saved+4", 2).run(save) == dict(top=8000, second=5000)
+
+
+def pads(g):
+    """A gamepad's stick is in proportion, its trigger is the gas, and B the brake"""
+    g("pad 0 connect western sticks", "run 130", "pad 0 press a", "run 4", "pad 0 release a").state(RACE)
+    g("pad 0 press a", "run 120").get("v", f"me+{SPEED}", 2)
+    g("pad 0 stick 60 0 0 0", "run 20").get("part", "me").get("px", f"me+{PX}", 4)
+    g("pad 0 stick -127 0 0 0", "run 30").get("full", "me")("pad 0 release a", "pad 0 press b", "run 60").get("slow", f"me+{SPEED}", 2)
+    r = g.run()
+    assert r["v"] > 20 << 8 and 5 < r["part"] < 40 and signed(r["px"], 4) > 0 and signed(r["full"], 1) < -55 and r["slow"] < r["v"] - 2560, r
+
+
+def duel_ai(g):
+    """Alone in a race for two: the computer drives the other car, and gets to the gate"""
+    g.duel("space").get("who", "who").get("me", "me+22").get("other", "other+22").shot("start")("run 60").get("a", "pictures", 2)
+    g("run 1200").get("b", "pictures", 2).shot("race").state(HOME, 5000).get("wins", "wins", 2).shot("home")
+    r = g.run()
+    assert autop(r) == (0, 1), r
+    assert r["b"] - r["a"] >= 580, f"{r['b'] - r['a']} pictures in 1200 frames"
+    assert r["wins"] == 256, r
+
+
+def duel_two(g):
+    """Two people, on the keyboard; the first to be 200 segments ahead wins, and twice is the match"""
+    g.duel("space", "enter").get("who", "who").get("me", "me+22").get("other", "other+22")
+    g("press space", "run 300").shot("ahead")
+    g("run 1200").state(HOME, 3000).get("one", "wins", 2)("release space", "run 130").tap().state(WAIT, 60).shot("next")
+    r = g.run()
+    assert autop(r) == (0, 0) and r["one"] == 1, r
+
+
+def engine(g):
+    """The engine is heard on the line, where there's no music; and nothing is when the game's paused"""
+    g("run 130").tap(then=60)("press space", "run 36").wav("line", 20).state(RACE)("run 60").tap("p")("run 30").wav("paused", 20)
+    g.run()
+    assert g.rms("line") > .01 and g.rms("paused") < .001, (g.rms("line"), g.rms("paused"))
+
+
+def tyres(g):
+    """Wheelspin, braking, gravel and a slide each have their loop, and stop"""
+    ids = {n: i for i, n in enumerate(x for x in re.sub(r"/\*.*?\*/", "", (ROOT / "src/gen/sfx_ids.h").read_text(), flags=re.S)
+                                      .split("enum {")[1].split("}")[0].replace(" = SFX_PCM", "=").replace("\n", "").replace(" ", "").split(",") if x != "SFX_PCM")}
+    ids = {k.rstrip("="): v for k, v in ids.items()}
+    g.race(1, bot=0)("press space", f"wait me+{SPEED + 1} 4 60").get("spin", "loop")("run 200").get("none", "loop")
+    g("release space", "press s", "run 10").get("brake", "loop")("release s", "press space", "run 90", "press right", f"wait me+{OFFR} 1 400", "run 4")
+    g.get("off", "loop")("release right", "press left", f"wait me+{OFFR} 0 400", "release left", f"wait me+{SKID} 1 1500", "run 4").get("slide", "loop")
+    r = g.wav("slide", 20).run()
+    assert r == dict(spin=ids["SFX_SQUEAL"], none=0, brake=ids["SFX_SCRUB"], off=ids["SFX_GRAVEL"], slide=ids["SFX_SQUEAL"]), (r, ids)
+
+
+def duel_fog(g):
+    """The fog on two screens, still 30 pictures a second"""
+    g("run 130", "poke debug_stage 3").tap("down").tap().state(WAIT, 60)("run 40", "press space").state(READY, 60).state(DUEL)("run 60")
+    r = g.get("a", "pictures", 2)("run 1200").get("b", "pictures", 2).shot("race").run()
+    assert r["b"] - r["a"] >= 580, f"{r['b'] - r['a']} pictures in 1200 frames"
+
+
+TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, crash=crash, bump=bump, pause=pause, scores=scores, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
+             **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)})
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("names", nargs="*", help="tests, or the start of their names")
+    p.add_argument("--out")
+    p.add_argument("--list", action="store_true")
+    a = p.parse_args()
+    names = [n for n in TESTS if not a.names or any(n.startswith(x) for x in a.names)]
+    if a.list or not names:
+        sys.exit("\n".join(TESTS))
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(a.out or tmp).resolve()
+        out.mkdir(parents=True, exist_ok=True)
+
+        def one(name):
+            t = time.time()
+            try:
+                TESTS[name](Game(out, name))
+                bad = None
+            except (AssertionError, subprocess.TimeoutExpired) as e:
+                bad = str(e) or "failed"
+            print(f"{'FAIL' if bad else 'ok  '} {name} {time.time() - t:.1f}s{': ' + bad if bad else ''}", flush=True)
+            return bad
+
+        with ThreadPoolExecutor(6) as pool:
+            failed = sum(map(bool, pool.map(one, names)))
+    print(f"{len(names) - failed} of {len(names)} passed")
+    sys.exit(bool(failed))
+
+
+if __name__ == "__main__":
+    main()

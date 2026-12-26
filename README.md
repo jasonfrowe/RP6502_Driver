@@ -1,100 +1,57 @@
-# RP6502 Project Template
+# 6502 Driver
 
-Scaffolding for a new Picocomputer 6502 software project, in C with
-either 6502 compiler, cc65 or llvm-mos, or in BASIC. The CMake preset
-sets the language: the `cc65` and `llvm-mos` presets build the C program,
-and the `basic` preset builds the BASIC program. Each program is "Hello,
-world!".
-
-`src/main.c` is the C program, which builds with either compiler:
-
-```c
-#include <rp6502.h>
-#include <stdio.h>
-#include "xram.h"
-
-int main(void)
-{
-    puts("Hello, world!");
-}
-```
-
-`src/main-cc65.s` and `src/main-llvm-mos.s` are assembly for that C.
-To start an assembly language project, replace `src/main.c` in
-`CMakeLists.txt` with the version for the assembler you will use.
-
-`src/main.bas` is the BASIC program. `rp6502_basic()` packages it with
-a BASIC ROM into `hello.rp6502`, and BASIC runs it at start:
-
-```basic
-10 PRINT "Hello, world!"
-```
+A drive in perspective for the [**RP6502 Picocomputer**](https://picocomputer.github.io/): six roads against the clock, or two players on a split screen. It's a port of *7800 Driver* for the Atari 7800, which needed paddles, an AstroCart's math unit, and a cartridge for each mode. This needs a gamepad or a keyboard, and one ROM.
 
 <!-- rp6502
-preset: basic
-publish: hello.zip
+preset: llvm-mos/Release
+publish: RP6502_Driver.zip
+frames: 120
 -->
-[![Hello, world!](https://picocomputer.github.io/rp6502-sdk/hello/screenshot.png)](https://picocomputer.github.io/rp6502-sdk/hello/)
+[![6502 Driver's title](screenshots/title.png)](https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/)
 
-[Run it in your browser](https://picocomputer.github.io/rp6502-sdk/hello/),
-BASIC is usable. Type `10` then TAB to edit line 10. `RUN` to run.
+[Play it in your browser](https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/), with a gamepad or a keyboard.
 
-On each push to `main`, `.github/workflows/web.yml` publishes this web
-player and its screenshot to GitHub Pages. The `preset` in the `rp6502`
-comment above the picture sets the program it plays: `basic` for the
-BASIC program, or a `cc65/Release` or `llvm-mos/Release` preset for the
-C program. To publish yours, open Settings > Pages on GitHub and set
-Source to GitHub Actions.
+📖 **[Read the 12-page manual (5"×7" PDF)](docs/manual/6502_Driver_Manual_5x7.pdf)**
 
-The `if()` in `CMakeLists.txt` has a branch for each language. Keep the
-branch you want, delete the other and the `if()`, and delete the presets
-and files you do not use. Set the `preset` in the `rp6502` comment to a
-preset you keep.
+| | |
+|---|---|
+| ![Palm Coast](screenshots/coast.png) | ![Red Mesa](screenshots/mesa.png) |
+| ![Foggy Moor](screenshots/fog.png) | ![Neon City](screenshots/neon.png) |
+| ![Pine Pass](screenshots/pass.png) | ![Two players](screenshots/two.png) |
 
-### Requirements:
- * CMake 3.28 or newer
- * Python 3
- * Make or Ninja
- * [cc65 or llvm-mos](https://github.com/picocomputer?view_as=public), for
-   C. Install both if you want to try both.
+## Playing
 
-The install steps for Windows, macOS and Linux are in
-[RP6502-SDK](https://picocomputer.github.io/sdk.html#sdk-install), along with
-the rest of the SDK documentation.
+| | Gamepad | Player 1's keys | Player 2's keys |
+|---|---|---|---|
+| Steer | left stick or d-pad | A, D | Left, Right |
+| Gas | A or right trigger | Space or W | Enter or Up |
+| Brake | B or left trigger | S | Down |
+| Pause | Start | P | P |
+| Back to the title | B, when paused | Esc | Esc |
 
-### Use the template:
-Go to the [GitHub template](https://github.com/picocomputer/rp6502-sdk) and
-select "Use this template" then "Create a new repository". Don't fork it: a
-fork stays linked to this repository and includes its history, while "Use this
-template" makes a new repository with a clean history. Then clone the new
-repository.
+For one player both sets of keys work, and Enter is the pause.
 
-### Updating the tools:
-`tools/` holds the CMake and Python scripts that the SDK runs. Update them with
-the "RP6502: update tools" task (Terminal > Run Task), or with:
+**One player.** Reach the gate before time runs out. Each gate adds time, and pays 100 points for every second left. After the sixth stage they come round again, with less time and more traffic. Passing a car pays 100 points, more for each pass in a row, and double if it's close. Lift off for bends: the tyres scrub, then squeal and smoke as they let go. Running into the back of a car costs half its speed. A tree or a sign stops you. The five best scores are saved.
+
+**Two players.** A race to the gate, the best of three. Being 200 segments ahead wins too. Choose a road with left and right, then press your gas to join. If only one of you has by GO, the computer drives the other car. Side by side you can shove each other, and steering into it shoves harder.
+
+## Sound
+
+All three of the Picocomputer's sound devices play at once: the OPL2 has the music, on all nine channels, with a tune for each stage; the PSG the engine, the wind, cars going by and the chimes; and the PCM device samples of tyres, gravel and crashes.
+
+## Building
+
+It needs CMake 3.28, Python 3 and [llvm-mos](https://picocomputer.github.io/sdk.html#sdk-install).
 
 ```bash
-$ cmake -P tools/rp6502.cmake
+cmake --preset llvm-mos/Release
+cmake --build --preset llvm-mos/Release -j8
+build/llvm-mos/release/RP6502_Driver/rp6502-emu build/llvm-mos/release/RP6502_Driver/RP6502_Driver.rp6502
+python3 tests/run.py
 ```
 
-### Updating an older project:
-Projects made before this template merged cc65 and llvm-mos have their compiler
-wired into the top of `CMakeLists.txt`, and a `tools/` that predates any of
-this. Start by copying this template's `tools/rp6502.cmake` over yours. That
-name used to be the cc65 toolchain file; it is now the small script that
-fetches everything, and the toolchain it replaces comes back as
-`tools/cc65-toolchain.cmake` on the first configure.
+The pictures and music are drawn and written by scripts, and what they make is in the repository, so a build doesn't run them. To change them, `pip install -r requirements.txt`, then run `tools/gen_art.py`, `tools/gen_music.py` or `tools/gen_sfx.py`. The stages are in `tools/stages.py`.
 
-Then replace everything above `project()` with:
+On each push to `main`, `.github/workflows/web.yml` builds the game and publishes the web player to GitHub Pages.
 
-```cmake
-cmake_minimum_required(VERSION 3.28)
-
-include(${CMAKE_CURRENT_LIST_DIR}/tools/rp6502.cmake)
-```
-
-Delete `tools/CMakeLists.txt` and the `add_subdirectory(tools)` line that
-pulled it in — the `include()` above replaces both. Copy `CMakePresets.json`
-from this template as well; that is where the compiler is chosen now. Old
-projects called `rp6502_executable()` with the address their compiler happened
-to use, and `DATA default RESET default` works under both.
+The manual's text is `docs/manual/manual.html`; `tools/make_manual.py` takes its pictures from the built game and prints the PDF.

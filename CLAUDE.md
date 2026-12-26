@@ -1,0 +1,56 @@
+# 6502 Driver: a perspective driving game for the Picocomputer 6502 (llvm-mos, C and some assembly)
+
+A port of `~/Software/Atari7800/7800Driver`, whose `src/*.asm` and `docs/ENGINE.md` explain the rules and the road. `../RPMegaRacer` is the
+model for sound, saves and tests. HANDOFF.md has the current state: keep it up to date.
+
+## Build / test
+- `cmake --preset llvm-mos/Release`, then `cmake --build --preset llvm-mos/Release -j8` → `build/llvm-mos/release/RP6502_Driver/`.
+- `python3 tests/run.py [names] [--out DIR]`: about 25 seconds. All must pass before a commit. **`STEER`... and `CARS_X` there are byte
+  offsets into `player_t` and `cars_t`** (`src/game.h`): change a struct, change them.
+- The tests poke `debug_stage` (where a game starts) and `debug_bot` (the car drives itself, not very well).
+- **The `.sav` beside the ROM is the player's own scores.** Give every emulator run its own `--save-file`.
+- The manual: the text is `docs/manual/manual.html`; `.venv/bin/python tools/make_manual.py` takes its pictures from the built game and prints the PDF (Chrome).
+  Change the rules, the controls or the HUD, and change it, README.md and `src/help.txt`.
+- A push to `main` publishes the web player. Commit and push only when the user says so.
+
+## The picture
+- `road.c` works out, for each line of the screen, which ready-made one-line picture of a road to show, where, and in which palette. Each line has
+  a mode 3 of its own (`gfx_mode`), and `send_lines` (`core.s`) sends all of that just after vsync, before the beam gets there. The sprites' lists
+  take turns (`gfx_show`).
+- **Change what's on the screen only in `gfx_show`**, or it tears: a gate sets `sky_new` for that.
+- `sprite()` writes its list through RW0 as it goes. Nothing between `things()` and `us()` may touch RW0.
+- One player: a picture every frame, the game stepping every other one, and pictures between drawn half a step on. Two players: 30 a second.
+  `pictures` and `late` count; the `rate` tests check.
+- The next stage comes in while driving (`load_step`): each piece waits until what it replaces is out of sight. There are two sets of palettes.
+
+- Fog is a stage whose `sight` is under `CLEAR`. It has fades of its own (`FOG_FADE`, `FOG_Z` in `gen_art.py`; `road_haze()` changes over), whole just
+  before the road ends, pines for mountains, and banks of mist (`mist()` in `things.c`). There's no see-through on the VGA: mist leaves pixels out.
+
+## Text and banners
+- Mode 1 has a font of ours, and **a config and a palette for each line of a character** (`text_program()` in `gfx.c`, `tools/lettering.py`): so a colour index is a
+  ramp down the letter, and one that's clear on some lines is a panel's edge. `C_` in `game.h` lists them. A panel needs the row above and the row below for its edges.
+- The font has 128 glyphs. The rest of its 2 KB is `font_line_t`: palettes and configs live there.
+- Banners are big letters drawn by `lettering.py` into `images/banners.bin`, in the order of `BANNER_` in `game.h`. Two at once, loaded over the title's picture,
+  so `gfx_logo(true)` loads that again. A new one: add it to both lists.
+
+## Sound: three devices at once
+- **OPL2: all music**, nine channels, streamed (`music.c`). Tunes are text in `tools/songs.py`; `gen_music.py` arranges them, `mkopl.py` packs them at build.
+  `tools/hear_music.py` measures the mix. An instrument that's changed must be measured again (`--measure`).
+- **The music comes first**: the engine is about 7 dB under it in the midrange, and the tyres level with it. Compare with `wav` recordings, by band: an engine that's
+  all bass measures loud and can't be heard on small speakers.
+- **PSG**: channels 0-3 are held notes (`engine.c`): exhaust pulses, a throb an octave under, noise gated to bursts at the firing rate, and the nearest car;
+  for two players, pulses and noise for each. 4-7 are effects (`sfx.c`).
+  **A held note only sounds at levels no louder than its attack level.** With a silent attack it's silent for good, and nothing says so. Test: `engine`.
+- **PCM**: one sample at a time (`sfx.c`). The tyres are loops, `sfx_loop()`, under the crash and the thud. Each loop has a tail, `_END`, for when it stops.
+  `drive()` sets `me.tyres`; `tyres()` plays the louder player's. Test: `tyres`.
+- `python3 tools/gen_sfx.py` keeps the WAVs that are there, as they may have been edited; `--pcm` makes them all again. A new sample goes in CMakeLists.txt too, in order.
+- To hear a run: `wav "f.wav" FRAMES` in a script, without `--mute`.
+
+## Memory
+- XRAM is one struct, `src/xram.h`, and nearly full. The OPL2's registers must start a page, and so must each stage's palettes.
+- `-Oz`: `-O2` inlines more than fits. `core.s` has 20 bytes of zero page: more there, and `-mreserve-zp` in CMakeLists.txt must follow.
+- `tools/gen_art.py` writes `src/gen/assets.h`, and sizes in `stage_t` and `stage_pal_t` must match it.
+
+## Two players
+- `me` is whoever's turn it is, and `swap_me()` changes over. Their traffic is `cars` from `car_lo` to `car_hi`, the last being the other player.
+- The road's memory is 256 segments, so nobody may be more than `LEAD` ahead.
