@@ -10,7 +10,7 @@
 #define PICS_BYTES 20400
 #define HUD_BYTES 4032
 #define SIZES 11
-#define TALL_BYTES 6312
+#define TALL_BYTES 6144
 #define LOW_BYTES 2600
 #define FAR_ROWS 24
 #define FAR_W 512

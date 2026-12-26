@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the manual's pictures and its PDF: docs/manual/.
+"""Makes the manual's pictures and its PDF, docs/manual/, and README.md's screenshots/.
 
   .venv/bin/python tools/make_manual.py          the pictures, from the game as built, and the PDF
   .venv/bin/python tools/make_manual.py --pdf    only the PDF, after a change to manual.html
@@ -69,7 +69,7 @@ def stage(n, frames):
 
 
 SHOTS = dict(title=title, count=count, crash=crash, skid=skid, entry=entry, pause=pause, gate=gate, two=two, win=win,
-             **{f"stage{n}": stage(n, f) for n, f in ((1, 1120), (2, 960), (3, 700), (4, 480), (5, 900), (6, 760))})
+             **{f"stage{n}": stage(n, f) for n, f in ((1, 1120), (2, 960), (3, 700), (4, 480), (5, 640), (6, 996))})
 
 
 def cut(name, rgb, on):
@@ -88,6 +88,9 @@ def pictures():
         for f in sorted(Path(tmp).glob("*.png")):
             Image.open(f).convert("RGB").save(IMG / (f.stem.split("-", 1)[1] + ".png"), optimize=True)
     Image.open(IMG / "race2.png").crop((0, 0, 320, 28)).save(IMG / "hud.png", optimize=True)
+    for to, f in dict(title="title", coast="race1", mesa="race2", **{"pass": "race3"}, fog="race4", neon="race6", two="two").items():
+        shot = Image.open(IMG / f"{f}.png").resize((640, 480), Image.NEAREST).quantize(256)
+        shot.save(ROOT / f"screenshots/{to}.png", optimize=True)
     # The cars, and what's beside the road
     day = {p: art.colouring(p, 0) for p in ("red", "blue", "yellow")}
     cut("car_you", *art.player(0, day["red"]).sample(76, 28.5))

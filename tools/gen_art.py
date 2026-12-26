@@ -201,16 +201,18 @@ def colouring(paint, night):
 
 
 def player(turn, c):
-    """Our car from behind, 80 x 30: an open two-seater. turn -3 to 3: how far its nose is round"""
-    p, t = Pic(80, 30), turn * 4
+    """Our car from behind, 80 x 30: an open two-seater. turn: how many degrees its nose is round to the right"""
+    if turn:
+        return turned(turn, c)
+    p = Pic(80, 30)
     p.round(3, 25.5, 77, 30, 2, c["shade"])
-    p.poly([(16 + t * 1.6, 8), (64 + t * 1.6, 8), (72 + t * .5, 15), (8 + t * .5, 15)], c["light"], c["body"])
-    p.poly([(18 + t * 1.5, 8), (62 + t * 1.5, 8), (58 + t * 1.7, 0.6), (22 + t * 1.7, 0.6)], c["chrome"])
-    p.poly([(20.6 + t * 1.5, 7.4), (59.4 + t * 1.5, 7.4), (56.4 + t * 1.7, 2), (23.6 + t * 1.7, 2)], c["glass2"], c["glass"])
-    p.poly([(16 + t * .8, 9), (64 + t * .8, 9), (67 + t * .4, 14), (13 + t * .4, 14)], c["trim"])
+    p.poly([(16, 8), (64, 8), (72, 15), (8, 15)], c["light"], c["body"])
+    p.poly([(18, 8), (62, 8), (58, 0.6), (22, 0.6)], c["chrome"])
+    p.poly([(20.6, 7.4), (59.4, 7.4), (56.4, 2), (23.6, 2)], c["glass2"], c["glass"])
+    p.poly([(16, 9), (64, 9), (67, 14), (13, 14)], c["trim"])
     for x, hair in ((29, c["scarf"]), (51, c["hair"])):
-        p.round(x + t - 6, 8, x + t + 6, 14, 1.6, c["cream"], c["dark"])
-        p.disc(x + t, 6.6, 4.3, hair, 4.4).rect(x + t - 2.4, 8.6, x + t + 2.4, 10.6, c["skin"])
+        p.round(x - 6, 8, x + 6, 14, 1.6, c["cream"], c["dark"])
+        p.disc(x, 6.6, 4.3, hair, 4.4).rect(x - 2.4, 8.6, x + 2.4, 10.6, c["skin"])
     p.poly([(6, 13), (74, 13), (78, 17.5), (78, 23), (76, 25), (4, 25), (2, 23), (2, 17.5)], c["body"], c["dark"])
     p.poly([(6.5, 13), (73.5, 13), (75, 15), (5, 15)], c["light"])
     for x in (4, 61):
@@ -219,6 +221,69 @@ def player(turn, c):
     p.rect(7.4, 17.6, 16, 20.2, c["tail"]).rect(64, 17.6, 72.6, 20.2, c["tail"]).rect(17, 17.6, 23, 20.2, c["tail2"]).rect(57, 17.6, 63, 20.2, c["tail2"])
     p.round(31, 17, 49, 22, 1, c["plate"]).rect(34, 18.7, 46, 20.4, c["trim"])
     p.rect(20, 23.4, 60, 25, c["chrome"]).rect(24, 25, 30, 27.4, c["chrome"]).rect(50, 25, 56, 27.4, c["chrome"])
+    return p
+
+
+TURNS = (0, 13, 27)         # degrees
+
+
+def turned(deg, c):
+    """The same car with its nose round to the right, in perspective: x across, h up and z along it from the back, where it's 74 wide"""
+    p = Pic(80, 30)
+    sn, cs = math.sin(math.radians(deg)), math.cos(math.radians(deg))
+    LONG, FAR, EYE = 104, 330, 58
+    k = 1 - .0068 * deg
+
+    def at(x, h, z):
+        x, z = x * cs + (z - LONG * .42) * sn, (z - LONG * .42) * cs - x * sn + LONG * .42
+        s = FAR / (FAR + z)
+        return 40 + x * s * k + deg * .06, 29.8 - (h * s + EYE * (1 - s)) * (1 - .001 * deg)
+
+    def quad(pts, *how):
+        p.poly([at(*v) for v in pts], *how)
+
+    def back(x0, y0, x1, y1, *how):             # on its back, where the picture from behind has it
+        quad([(x - 40, 30 - y, 0) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], *how)
+
+    def side(z0, h0, z1, h1, *how):             # on its right side
+        quad([(37, h0, z0), (37, h1, z0), (37, h1, z1), (37, h0, z1)], *how)
+
+    def wheel(z, r):
+        for q, col in ((r, "tyre"), (r * .5, "chrome"), (r * .2, "trim")):
+            quad([(37.4, 8 + q * math.sin(v / 8 * math.pi), z + q * math.cos(v / 8 * math.pi)) for v in range(16)], c[col])
+
+    quad([(-35, 0, 2), (35, 0, 2), (36, 0, LONG - 4), (-36, 0, LONG - 4)], c["shade"])
+    quad([(-34, 15, LONG), (34, 15, LONG), (37, 17, 46), (-37, 17, 46)], c["body"], c["light"])      # the bonnet
+    # the side: its sill, its lower half in shade, the wheels in it
+    quad([(37, 4, 0), (37, 17, 0), (37, 17, 50), (34, 14, LONG), (34, 5, LONG)], c["body"], c["dark"])
+    side(2, 13.4, 90, 14.8, c["light"])
+    side(24, 4, 70, 6, c["shade"])
+    wheel(15, 8.4)
+    wheel(LONG - 27, 7.6)
+    quad([(-37, 17, 0), (37, 17, 0), (37, 17, 50), (-37, 17, 50)], c["light"], c["body"])            # the deck, and the cockpit in it
+    quad([(-31, 17, 15), (31, 17, 15), (31, 17, 48), (-31, 17, 48)], c["trim"])
+    quad([(-31, 17, 49), (31, 17, 49), (27, 25.6, 43), (-27, 25.6, 43)], c["chrome"])
+    quad([(-28, 18, 48.6), (28, 18, 48.6), (24.6, 23.8, 43.6), (-24.6, 23.8, 43.6)], c["glass2"], c["glass"])
+    for x, hair in ((-12.5, c["scarf"]), (12.5, c["hair"])):
+        quad([(x - 7, 16, 18), (x + 7, 16, 18), (x + 6, 20, 19), (x - 6, 20, 19)], c["cream"], c["dark"])
+        hx, hy = at(x, 21.6, 27)
+        p.disc(hx, hy, 4.2, hair, 4.3).rect(hx - 1.4, hy + 1.6, hx + 3.2, hy + 3.6, c["skin"])
+    quad([(x - 40, 30 - y, 0) for x, y in ((5, 13), (76, 13), (77.4, 16), (77.4, 24), (76, 25), (4, 25), (2, 23), (2, 17))], c["body"], c["dark"])
+    back(4.6, 13, 76, 15, c["light"])
+    for x in (4, 61):
+        back(x, 21, x + 15, 30, c["tyre"])
+        back(x + 3, 24, x + 12, 25, c["trim"])
+    for x in (6, 55):
+        back(x, 16.6, x + 19, 21, c["trim"])
+    back(7.4, 17.6, 16, 20.2, c["tail"])
+    back(64, 17.6, 72.6, 20.2, c["tail"])
+    back(17, 17.6, 23, 20.2, c["tail2"])
+    back(57, 17.6, 63, 20.2, c["tail2"])
+    back(31, 17, 49, 22, c["plate"])
+    back(34, 18.7, 46, 20.4, c["trim"])
+    back(20, 23.4, 60, 25, c["chrome"])
+    back(24, 25, 30, 27.4, c["chrome"])
+    back(50, 25, 56, 27.4, c["chrome"])
     return p
 
 
@@ -347,12 +412,16 @@ def pine(snow):
 
 def lamp(neon):
     p = Pic(48, 100)
-    if neon:                                    # a lantern: paper, and lit from inside
-        p.rect(34, 8, 38, 100, "583078", "2c1448", 1).rect(8, 6, 38, 9.6, "583078")
-        p.rect(17, 9, 19, 14, "583078").round(6, 14, 30, 46, 8, "ff5080", "c82068").disc(18, 30, 8, "ffe080", 12, "ff9850")
-        return p.rect(10, 13, 26, 16, "40203c").rect(10, 44, 26, 47, "40203c").rect(17, 47, 19, 58, "ffd040")
-    p.rect(34, 8, 38, 100, "646c88", "343a50", 1).rect(10, 5, 38, 9, "646c88")
-    return p.poly([(4, 16), (20, 16), (30, 30), (-6, 30)], "50507c").disc(12, 11, 9.4, "ffb040", 5.4).disc(12, 11, 7, "fff4c0", 3.6)
+    if neon:                                    # a paper lantern, lit from inside
+        p.rect(33, 6, 38, 100, "b48cf0", "6440a8", 1).rect(8, 5, 38, 9, "b48cf0").rect(17, 9, 19, 14, "b48cf0")
+        p.disc(18, 30, 16, "e02c70", 15).disc(18, 30, 11.6, "ff6080", 15).disc(18, 31, 7, "ffd070", 11)
+        for y in (23, 30, 37):
+            p.line([(3.4, y), (32.6, y)], .9, "e02c70")
+        return p.rect(10, 13, 26, 17, "ffc040").rect(10, 43, 26, 47, "ffc040").rect(16.4, 47, 19.6, 58, "ffc040")
+    p.rect(34, 12, 38, 100, "8088a8", "3c4460", 1).rect(32.6, 88, 39.4, 100, "50587c", "30364e", 1)
+    p.line([(36, 14), (33, 8), (26, 5.4), (16, 5)], 3.4, "8088a8")
+    p.disc(12, 14, 11.6, "5c3c34", 10.4).disc(12, 13, 8.8, "b86c28", 7.6)                             # its glow, then the lamp
+    return p.disc(12, 11.6, 7.4, "ffc050", 4.8).disc(12, 11.4, 5.6, "fffad8", 3).poly([(1, 9.4), (5, 4), (20, 3), (24, 9.4)], "707898", "50587c")
 
 
 def post():
@@ -360,20 +429,20 @@ def post():
     return p.round(4, 0, 12, 30, 1.6, "d8dcf0", "80869c", 1).rect(4, 4.4, 12, 13, "ff5030").rect(5.4, 6, 8, 11.4, "ffc0a0").rect(4, 21, 12, 24, "20243c")
 
 
-def tower():
-    p = Pic(80, 100)
-    p.rect(6, 6, 74, 100, "44247c", "1c0c3c", 1).rect(6, 6, 74, 9, "ff60d0").rect(6, 6, 8.4, 100, "8c50d8")
-    rng = np.random.default_rng(4)
-    for y in range(14, 96, 9):
-        for x in range(12, 70, 11):
-            r = rng.random()
-            p.rect(x, y, x + 6.6, y + 4.8, "ffe080" if r < .45 else "50e0ff" if r < .72 else "2c1454")
-    return p.rect(38, 0, 41, 6, "8c50d8").disc(39.5, 1.6, 1.8, "ff4040")
+def neon():
+    """A bar's sign, on a post at the road's side of it: tubes, each with a hot middle"""
+    p = Pic(72, 120)
+    p.rect(8, 4, 14, 120, "8c7cc0", "3a2c68", 1).rect(10, 16, 24, 20, "8c7cc0").rect(10, 72, 24, 76, "8c7cc0")
+    p.round(16, 2, 70, 90, 7, "ff50c8").round(19.4, 5.4, 66.6, 86.6, 5, "1c0c3c", "34145c")
+    for pts in ([(28, 18), (58, 18), (43, 38), (28, 18)], [(43, 38), (43, 54)], [(33, 55), (53, 55)]):
+        p.line(pts, 4, "40d8ff").line(pts, 1.6, "d0ffff")
+    p.poly([(33, 23), (53, 23), (43, 36)], "ff5090", "ffb040").disc(53, 15, 4.4, "a0ff60")
+    return p.disc(29, 73, 4.6, "ffe060").disc(43, 73, 4.6, "ff50c8").disc(57, 73, 4.6, "40d8ff")
 
 
 SCENERY = dict(palm=(palm, (84, 88)), bush=(bush, (80, 34)), cactus=(cactus, (56, 72)), rock=(lambda: rock(False), (80, 36)), snowrock=(lambda: rock(True), (80, 36)),
                pine=(lambda: pine(False), (68, 92)), snowpine=(lambda: pine(True), (68, 92)), lamp=(lambda: lamp(False), (54, 96)), post=(post, (16, 30)),
-               lantern=(lambda: lamp(True), (44, 72)), tower=(tower, (80, 96)))
+               lantern=(lambda: lamp(True), (44, 72)), neon=(neon, (70, 110)))
 
 
 # ---------------------------------------------------------------- the sizes
@@ -382,7 +451,7 @@ SCENERY = dict(palm=(palm, (84, 88)), bush=(bush, (80, 34)), cactus=(cactus, (56
 SIZES = [156, 120, 92, 71, 55, 42, 32, 24, 17, 12, 8]
 TOP = 114                   # nothing but a car is drawn any bigger than here
 WIDE = dict(car=(80, 30), truck=(84, 54), chevron=(72, 40), gate=(48, 80))
-THIN = ("lamp", "lantern", "gate", "palm", "cactus", "post")
+THIN = ("lamp", "lantern", "gate", "palm", "cactus", "post", "neon")
 
 
 def sizes(name, pic, wide=None):
@@ -680,7 +749,7 @@ def main():
     signs = Art([list(v) for v in zip(*[sizes("chevron", chevron(c)) + sizes("gate", gate(c)) for c in (SIGN, SIGN_N)])])
     small = 2 / 3
     pc = [colouring(p, n) for n in (0, 1) for p in ("red", "blue")]
-    pl = [[player(t, c).sample(w, h) for c in pc] for w, h in ((76, 28.5), (76 * small, 28.5 * small)) for t in (0, 1, 3)]
+    pl = [[player(t, c).sample(w, h) for c in pc] for w, h in ((76, 28.5), (76 * small, 28.5 * small)) for t in TURNS]
     us = Art(pl)
     fx = Art([[boom(k).sample(w, h)] for w, h in ((48, 32),) for k in (0, 1)] + [[dust().sample(w, h)] for w, h in ((24, 12), (16, 8))])
     common = cars.idx + trucks.idx + signs.idx + us.idx + fx.idx + [mist(0), mist(1)]

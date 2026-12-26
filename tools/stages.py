@@ -58,7 +58,7 @@ STAGES = [
                  (15, -60, 0, "left"), (40, -120, 0, "left"), (30, 0, 20, "posts"), (35, 70, -20, "right"), (20, 0, 20, "posts"),
                  (20, -100, 0, "left"), (22, 105, 0, "right"), (22, -105, 0, "left"), (22, 105, 0, "right"), (30, 0, 0, "lamps"),
                  (30, 0, 0, "posts")]),
-    dict(name="NEON CITY", tall="tower", low="lantern", mountains="town", song="City", time=81, extra=72, sight=25,
+    dict(name="NEON CITY", tall="neon", low="lantern", mountains="town", song="City", time=81, extra=72, sight=25,
          road=("3a3648", "353142"), verge=("4a1c80", "3c1670"), kerb=("ff50c8", "40d8ff"), line="ffffff",
          sky=("240a48", "8c2080", "ff9a70"), haze="d06090", far=("38104c", "ffe070", "50e0ff"), fade=0.55, orb="neon",
          script=[(30, 0, 0, "tall"), (40, 100, 0, "right"), (42, -100, 0, "left"), (30, 0, 50, "street"), (30, 60, -50, "open"), (15, -60, 0, "left"), (38, -124, 0, "left"),

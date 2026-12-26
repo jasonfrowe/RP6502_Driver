@@ -5,7 +5,7 @@
 - On `main`. A push there publishes the web player: https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/
 - A 12-page manual in `docs/manual/`, made by `tools/make_manual.py`.
 - `tests/run.py`: 23, all passing. 60 pictures a second for one player, 30 for two, with one late picture a race.
-- Room: about 12 KB of RAM, 143 bytes of XRAM.
+- Room: about 12 KB of RAM, 311 bytes of XRAM.
 - README.md says what's in the game, CLAUDE.md how it's put together.
 
 ## Since the first version
@@ -18,6 +18,9 @@ The user played it, called it a good start, and asked for these:
 Then, after playing that ("this is good"):
 - **The balance**: the music is 4.5 dB up, and the car well under it. The engine is a new one, of exhaust pulses.
 - **The HUD**: leaning panels, a font with shaded letters, big speed and clock, a rev meter, and banners that slide in, instead of plain text.
+
+Then the graphics: neon signs for Neon City's little buildings, a car that turns in perspective (`turned()` in `gen_art.py`, angles in `TURNS`),
+and better lamps and lanterns. Offered next: an arch over the road for the gate, then more kinds of traffic (which need XRAM).
 
 ## The user has decided
 - The soundtrack is to stand out over the car, but the engine is to be heard.
