@@ -184,9 +184,34 @@ def bump(g):
 
 def pause(g):
     g.race()("run 100").tap("p").state(PAUSE, 10).get("a", f"me+{POS}", 4)("run 60").shot("paused").get("b", f"me+{POS}", 4)
-    g.tap("p").state(RACE, 10)("run 60").get("c", f"me+{POS}", 4).tap("p").tap("backspace").state(TITLE, 60)
+    g.tap("p").state(RACE, 10)("run 60").get("c", f"me+{POS}", 4).tap("p").tap("down").tap("enter").state(TITLE, 60)
     r = g.run()
     assert r["a"] == r["b"] < r["c"], r
+
+
+def press(g, *buttons, pad=0):
+    for b in buttons:
+        g(f"pad {pad} press {b}", "run 4", f"pad {pad} release {b}", "run 8")
+    return g
+
+
+def leave(g):
+    """The pause's menu, and QUIT on the title, with a gamepad and then with the keys. B only points at QUIT, and View does nothing"""
+    g("pad 0 connect western").race()("run 60")
+    press(g, "select").get("view", "state")
+    press(g, "start").state(PAUSE, 10).shot("paused")
+    press(g, "b").get("b", "state")
+    press(g, "start").state(PAUSE, 10)
+    press(g, "down", "start").get("start", "state")     # Start goes on, whatever is chosen
+    press(g, "start", "down").shot("chosen")
+    press(g, "a").state(TITLE, 60)("run 60")
+    press(g, "b", "b").shot("quit").get("title", "state")
+    press(g, "a")("run 30", "expect exit 0")
+    assert g.run() == dict(view=RACE, b=RACE, start=RACE, title=TITLE)
+    for key in ("enter", "escape"):                     # held: it pauses once, and goes on once
+        g.race()("run 60", f"press {key}", "run 30").state(PAUSE, 1)(f"release {key}", "run 8", f"press {key}", "run 30").state(RACE, 1).run()
+    g.race()("run 60").tap("escape").state(PAUSE, 10).tap("escape").state(RACE, 10)("run 30").tap("escape").tap("down").tap("enter").state(TITLE, 60)
+    g("run 60").tap("escape").tap("enter")("run 30", "expect exit 0").run()
 
 
 def scores(g):
@@ -401,7 +426,7 @@ def duel_back(g):
     go(0, "a", 60).get("one", "state").shot("one")
     go(1, "a").state(READY, 60).state(DUEL)("run 60")
     go(1, "start").state(PAUSE, 10).shot("paused")
-    go(1, "b").state(TITLE, 60)("run 60")
+    go(1, "down"), go(1, "a").state(TITLE, 60)("run 60")
     go(0, "a").state(WAIT, 60)("run 40")
     go(0, "a"), go(1, "a").state(READY, 60).state(DUEL)("pad 0 press a").state(HOME, 3000)("pad 0 release a", "run 200").shot("home")
     go(0, "b").state(TITLE, 60).get("two", "two")
@@ -410,7 +435,7 @@ def duel_back(g):
     assert g.rms("wait") > .01, g.rms("wait")
 
 
-TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, scores=scores, hard=hard, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
+TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, leave=leave, scores=scores, hard=hard, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
              **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)}, **{f"steady{i + 1}": steady(i) for i in range(6)},
              **{f"duel_steady{i + 1}": steady(i, True) for i in range(6)},
              ramp7=ramp(5, 0, 1), ramp9=ramp(1, 1, 2), ramp13=ramp(5, 1, 4))

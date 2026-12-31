@@ -25,9 +25,10 @@ frames: 120
 |---|---|---|---|
 | Steer | left stick or d-pad | A, D | Left, Right |
 | Gas | A or right trigger | Space or W | Enter or Up |
-| Brake | B or left trigger | S | Down |
-| Pause | Start | P | P |
-| Back to the title | B, when paused, choosing a road or after a race | Esc | Esc |
+| Brake | X, B or left trigger | S | Down |
+| Pause: a menu, with the title screen | Start | P or Esc | P or Esc |
+| Menus: choose, back | A, B | Space, Backspace or Esc | Enter, Esc |
+| Leave the game | QUIT, on the title | | |
 
 For one player, or against the computer, both sets of keys work, and Enter is the pause.
 

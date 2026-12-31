@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* What a player holds, from their gamepad or their part of the keyboard. For one player, it's all theirs */
-enum { IN_UP = 1, IN_DOWN = 2, IN_LEFT = 4, IN_RIGHT = 8, IN_GO = 16, IN_BACK = 32, IN_START = 64, IN_QUIT = 128 };
+enum { IN_UP = 1, IN_DOWN = 2, IN_LEFT = 4, IN_RIGHT = 8, IN_GO = 16, IN_BACK = 32, IN_START = 64 };
 
 void input_init(void);
 void input_update(void);               /* once a step */

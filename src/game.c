@@ -2,6 +2,7 @@
  * The game. A step is two frames: 30 a second. The rules and the numbers are the Atari 7800's (7800Driver, src/game.asm), so the
  * roads, the clock and the traffic are as they were tuned there.
  */
+#include <stdlib.h>
 #include <string.h>
 #include "engine.h"
 #include "game.h"
@@ -539,20 +540,20 @@ static void start_line(void)
     traffic_level();
 }
 
-enum { MENU_ONE, MENU_COMPUTER, MENU_TWO, MENUS };
+enum { MENU_ONE, MENU_COMPUTER, MENU_TWO, MENU_QUIT, MENUS };
 static uint8_t menu, title_page;
 uint8_t hard;
 
 static void title_text(void)
 {
-    static const char *const names[MENUS] = {"1 PLAYER", "VS COMPUTER", "2 PLAYERS"};
-    static const uint8_t cols[MENUS] = {4, 15, 29};
+    static const char *const names[MENUS] = {"1 PLAYER", "VS COMPUTER", "2 PLAYERS", "QUIT"};
+    static const uint8_t cols[MENUS] = {4, 15, 29, 34}; /* the last on the next row */
     text_panel(9, 6, 1, 38);
     for (uint8_t i = 0; i < MENUS; i++) {
-        uint8_t col = cols[i];
-        text_put(9, col, names[i], menu == i ? C_YELLOW : C_GREY);
+        uint8_t col = cols[i], row = i == MENU_QUIT ? 10 : 9;
+        text_put(row, col, names[i], menu == i ? C_YELLOW : C_GREY);
         if (menu == i)
-            text_char(9, col - 2, '>', C_RED);
+            text_char(row, col - 2, '>', C_RED);
     }
     const char *level = hard ? "HARD" : "NORMAL";
     if (menu == MENU_ONE) {
@@ -573,7 +574,7 @@ static void title_text(void)
         text_put(12, 7, "GO, GAS", C_GREY);
         text_put(12, 17, "A  OR SPACE", C_CYAN);
         text_put(13, 7, "BRAKE", C_GREY);
-        text_put(13, 17, "B  OR DOWN", C_CYAN);
+        text_put(13, 17, "X  OR DOWN", C_CYAN);
         text_put(14, 7, "STEER", C_GREY);
         text_put(14, 17, "STICK OR KEYS", C_CYAN);
     }
@@ -595,6 +596,8 @@ void title_enter(void)
     me.speed = 20 << 8;
     text_clear();
     title_page = 0;
+    if (menu == MENU_QUIT)
+        menu = MENU_ONE;
     title_text();
     gfx_logo(true);
     gfx_picture(false);
@@ -625,6 +628,15 @@ static void stage_enter(void)
     engine_start();
 }
 
+/* Back to the monitor, or a launcher */
+static void quit(void)
+{
+    engine_stop();
+    sfx_stop_pcm();
+    music_stop();
+    exit(0);
+}
+
 static void s_title(void)
 {
     bool on = pressed(0, IN_RIGHT);
@@ -638,8 +650,14 @@ static void s_title(void)
         menu = (uint8_t)(menu + (on ? 1 : MENUS - 1)) % MENUS;
         title_text();
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
+    } else if (pressed(0, IN_BACK) && menu != MENU_QUIT) { /* it only points there: nobody leaves by accident */
+        menu = MENU_QUIT;
+        title_text();
+        sfx_play(SFX_MOVE, SFX_PRI_LOW);
     }
     if (st_t > 40 && (pressed(0, IN_GO) || pressed(0, IN_START))) {
+        if (menu == MENU_QUIT)
+            quit();
         score = 0;
         late = 0;
         if (menu)
@@ -761,6 +779,7 @@ static void s_entry(void)
 /* ---- */
 
 static uint8_t paused;
+static bool to_title;        /* the row that's chosen in the pause */
 
 void pause_text(uint8_t row, const char *go)
 {
@@ -771,10 +790,36 @@ void pause_text(uint8_t row, const char *go)
     text_put(row, 26, "TITLE", C_WHITE);
 }
 
+/* RESUME and TITLE SCREEN, as in all the games. For two they're on both halves, side by side: there's one row under the banner */
+static void pause_menu(void)
+{
+    static const char *const names[2] = {"RESUME", "TITLE SCREEN"};
+    for (uint8_t row = two ? 6 : 10; row < 16; row += 8) {
+        text_panel(row, two ? 1 : 2, two ? 7 : 11, two ? 26 : 18);
+        for (uint8_t i = 0; i < 2; i++) {
+            uint8_t r = two ? row : row + i, col = two ? 10 + 9 * i : 15;
+            text_put(r, col, names[i], to_title == i ? C_YELLOW : C_GREY);
+            if (to_title == i)
+                text_char(r, col - 2, '>', C_RED);
+        }
+        if (!two)
+            break;
+    }
+}
+
+static bool either(uint8_t what)
+{
+    return pressed(0, what) || (two && pressed(1, what));
+}
+
 static bool pausing(void)
 {
     if (state == ST_PAUSE) {
-        if (pressed(0, IN_START) || pressed(0, IN_GO) || (two && (pressed(1, IN_START) || pressed(1, IN_GO)))) {
+        if (either(IN_UP | IN_DOWN | IN_LEFT | IN_RIGHT)) {
+            to_title = !to_title;
+            pause_menu();
+            sfx_play(SFX_MOVE, SFX_PRI_LOW);
+        } else if (either(IN_START | IN_BACK) || (either(IN_GO) && !to_title)) {
             state = paused;
             banner_off();
             text_rows_clear(two ? 3 : 9, two ? 5 : 4);
@@ -782,7 +827,7 @@ static bool pausing(void)
                 text_rows_clear(11, 5);
             engine_start();
             music_pause(false);
-        } else if (pressed(0, IN_BACK) || (two && pressed(1, IN_BACK))) {
+        } else if (either(IN_GO)) {
             music_pause(false);
             title_enter();
         }
@@ -790,19 +835,18 @@ static bool pausing(void)
     }
     if ((state == ST_RACE || state == ST_DUEL) && (pressed(0, IN_START) || (two && pressed(1, IN_START)))) {
         paused = state;
+        to_title = false;
         state = ST_PAUSE;
         engine_stop();
         music_pause(true);
         if (two) {
             banner(0, BANNER_PAUSED, BANNER_STAY);
             banner(1, BANNER_PAUSED, BANNER_STAY);
-            for (uint8_t r = 7; r < 16; r += 8)
-                pause_text(r - 1, "GO ON");
         } else {
             banner_off();
             banner(0, BANNER_PAUSED, BANNER_STAY);
-            pause_text(10, "GO ON");
         }
+        pause_menu();
         return true;
     }
     return false;
@@ -847,10 +891,6 @@ void game_step(void)
     st_t += 2;
     if (pausing())
         return;
-    if (pressed(0, IN_QUIT) && state != ST_TITLE) {
-        title_enter();
-        return;
-    }
     if (two) {
         two_step();
         return;

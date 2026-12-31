@@ -20,7 +20,7 @@ static uint8_t meter;
 static uint8_t gear[2], shift[2];
 static bool running;
 
-static void level(uint8_t n, uint8_t l)
+static void set_level(uint8_t n, uint8_t l)
 {
     xram0_poke8(CH(n, decay), (uint8_t)(l << 4));
 }
@@ -77,13 +77,13 @@ void engine_update(uint8_t p, uint16_t speed, bool gas)
     uint8_t ch = two ? p * 2 : FIRE, rasp = two ? ch + 1 : RASP;
     xram0_poke16(CH(ch, freq), f);
     xram0_poke8(CH(ch, duty), gas ? 46 : 74); /* narrower is harder */
-    level(ch, gas ? 11 : 12);
+    set_level(ch, gas ? 11 : 12);
     xram0_poke16(CH(rasp, freq), f);
     xram0_poke8(CH(rasp, duty), gas ? 80 : 44);
-    level(rasp, gas ? 12 : 13);
+    set_level(rasp, gas ? 12 : 13);
     if (!two) {
         xram0_poke16(CH(THROB, freq), (f >> 1) + 4);
-        level(THROB, gas ? 12 : 13);
+        set_level(THROB, gas ? 12 : 13);
     }
 }
 
@@ -108,7 +108,7 @@ void engine_traffic(void)
         }
     }
     if (near == 255) {
-        level(CAR, SILENT);
+        set_level(CAR, SILENT);
         return;
     }
     /* higher as it comes, lower once it's gone by */
@@ -120,5 +120,5 @@ void engine_traffic(void)
         pan /= 2;
     pan = pan > 55 ? 55 : pan < -55 ? -55 : pan;
     xram0_poke8(CH(CAR, pan_gate), PSG_PAN(pan) | PSG_GATE);
-    level(CAR, best < 0x100 ? 12 : best < 0x200 ? 13 : 14);
+    set_level(CAR, best < 0x100 ? 12 : best < 0x200 ? 13 : 14);
 }

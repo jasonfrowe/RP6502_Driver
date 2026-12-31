@@ -1,10 +1,11 @@
 # Handoff: 2026-12-25
 
 ## State
+- Same controls as the other games (2026-12-30, for V1.2; the user approved it on hardware): Start pauses, with RESUME and TITLE SCREEN; B or Esc goes back, and on the title only points at QUIT, the last line; Start goes on whatever is chosen; View and Xbox do nothing. The buttons are in `src/help.txt`. The manual and its pictures have the new buttons.
 - Playable from end to end: six stages for one player, a race against the computer or a friend, high scores. SDK 0.46. The user says it plays well on real hardware.
 - On `main`. A push there publishes the web player: https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/
 - A 12-page manual in `docs/manual/`, made by `tools/make_manual.py`.
-- `tests/run.py`: 47, all passing. 60 pictures a second for one player, 30 for two, with three late pictures a race.
+- `tests/run.py`: 48, all passing. 60 pictures a second for one player, 30 for two, with three late pictures a race.
 - Room: about 12 KB of RAM, 175 bytes of XRAM.
 - README.md says what's in the game, CLAUDE.md how it's put together.
 

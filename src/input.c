@@ -17,9 +17,9 @@ static uint8_t now[2], last[2];
 #define DPAD_CONNECTED 0x80
 #define BTN0_A 0x01
 #define BTN0_B 0x02
+#define BTN0_X 0x08
 #define BTN1_L2 0x01
 #define BTN1_R2 0x02
-#define BTN1_SELECT 0x04
 #define BTN1_START 0x08
 #define DEAD 12 /* of the stick's 127 */
 
@@ -34,6 +34,17 @@ void input_init(void)
     xram0_set(XRAM_GAMEPAD, 0, sizeof(gamepad_t));
     xreg_ria_keyboard(XRAM_KEYBOARD);
     xreg_ria_gamepad(XRAM_GAMEPAD);
+}
+
+/* Enter and Esc pause a race, and on a menu they choose and go back. A key is what it was when it went down: or the one that
+ * pauses would, still held, be the one that goes on */
+static uint8_t key_as(uint8_t code, uint8_t *as, uint8_t menu)
+{
+    if (!key(code))
+        *as = 0;
+    else if (!*as)
+        *as = state == ST_RACE || state == ST_DUEL ? IN_START : menu;
+    return *as;
 }
 
 /* WASD's side, and the arrows' */
@@ -83,12 +94,14 @@ void input_update(void)
         now[0] |= r;
     if (versus)
         now[1] = 0;
-    if (key(KEY_P) || (ALONE && (state == ST_RACE || state == ST_DUEL) && key(KEY_ENTER)))
+    static uint8_t enter, esc;
+    if (key(KEY_P))
         now[0] |= IN_START;
+    if (ALONE)
+        now[0] |= key_as(KEY_ENTER, &enter, IN_GO);
     if (key(KEY_BACKSPACE))
         now[0] |= IN_BACK;
-    if (key(KEY_ESC))
-        now[0] |= IN_QUIT;
+    now[0] |= key_as(KEY_ESC, &esc, IN_BACK);
 }
 
 bool held(uint8_t p, uint8_t what)
@@ -115,7 +128,7 @@ void input_drive(uint8_t p)
     int8_t x = 0;
     if (on) {
         me.gas |= (g->btn0 & BTN0_A) || (g->btn1 & BTN1_R2) || g->r2 > 40;
-        me.brake |= (g->btn0 & BTN0_B) || (g->btn1 & BTN1_L2) || g->l2 > 40;
+        me.brake |= (g->btn0 & (BTN0_X | BTN0_B)) || (g->btn1 & BTN1_L2) || g->l2 > 40;
         k |= g->dpad & (IN_LEFT | IN_RIGHT);
         x = g->lx;
     }
