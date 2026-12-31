@@ -1,11 +1,12 @@
-# Handoff: 2026-12-25
+# Handoff: 2026-12-31
 
 ## State
+- One player's clock is tighter (2026-12-31, for V1.2.1): 72 s to start, not 80, and gates a few seconds under the time of a run with bumps. With 75 s and looser gates the user got round NORMAL with a crash, 9, 14, 13, 9, 8 and 5 s left, and called it too easy. Now: 10, 10, 9, 7, 8 and 5 s on NORMAL and out in stage 7; on HARD, the fourth try missed the end of stage 6 by 2 or 3 s. **"Much better": leave both.**
 - Same controls as the other games (2026-12-30, for V1.2; the user approved it on hardware): Start pauses, with RESUME and TITLE SCREEN; B or Esc goes back, and on the title only points at QUIT, the last line; Start goes on whatever is chosen; View and Xbox do nothing. The buttons are in `src/help.txt`. The manual and its pictures have the new buttons.
 - Playable from end to end: six stages for one player, a race against the computer or a friend, high scores. SDK 0.46. The user says it plays well on real hardware.
 - On `main`. A push there publishes the web player: https://jasonfrowe.github.io/RP6502_Driver/RP6502_Driver/
 - A 12-page manual in `docs/manual/`, made by `tools/make_manual.py`.
-- `tests/run.py`: 48, all passing. 60 pictures a second for one player, 30 for two, with three late pictures a race.
+- `tests/run.py`: 51, all passing. 60 pictures a second for one player, 30 for two, with three late pictures a race.
 - Room: about 12 KB of RAM, 175 bytes of XRAM.
 - README.md says what's in the game, CLAUDE.md how it's put together.
 
@@ -43,7 +44,7 @@ Nobody has judged these by ear or hand; the numbers are where to turn them.
 - **The engine**: does it sound like one? `engine_update()`: duty is how hard, `RASP` the exhaust's noise.
 - **The new tunes and bridges**: `tools/songs.py`.
 - **Steering**: the stick's curve and the d-pad's speed are guesses, in `input_drive()`.
-- **The clock**: the Atari's. The tests' driver, which isn't good, just about makes it.
+- **The clock**: tighter than the Atari's; see State.
 
 ## To check on hardware
 - A race for two in the shared traffic, Neon City above all: is it still smooth? Does it feel like one road?

@@ -59,7 +59,10 @@ model for sound, saves and tests. HANDOFF.md has the current state: keep it up t
 - `tools/gen_art.py` writes `src/gen/assets.h`, and sizes in `stage_t` and `stage_pal_t` must match it.
 
 ## One player's clock
-- From stage 7 a gate gives a second less at every other gate (`J_GATE` in `track.c`). It was 8 less for each round, which stopped everybody in stage 7 or 8, good or
+- A game starts with 72 s. From stage 7 a gate gives a second less at every other gate (`J_GATE` in `track.c`), and NORMAL's give one less again, from the first gate on.
+  **The user wants a messy run to end in the first round, and nobody to get round NORMAL on a first or second try.** `extra` in `tools/stages.py` (run `gen_art.py` after a change,
+  the build doesn't) makes NORMAL's gates 2 to 3 s less than `debug_bot` 5 takes, come into at speed: 61, 65, 64, 64, 66.5 and 68.5 s, and 67.5 for the first from a standstill. The user,
+  with a crash or so, is about as quick, and on this clock got to stage 7 on NORMAL, and nearly round HARD at the fourth try. **The user is happy with both: leave them.** Once it was 8 less for each round, which stopped everybody in stage 7 or 8, good or
   not. A stage takes as long in later rounds as in the first: the traffic hardly matters, so **the clock is the difficulty**. Tests: `ramp`.
 - `hard` is HARD: `round_` starts at 1, and the stage number leaves that out. Scores: `saved[hard]`; the file is two of 1.0's, so 1.0 reads the first. Test: `hard`.
 - `debug_bot` 4 and 5 drive one player's car as the computer does on NORMAL and HARD, to time whole games.

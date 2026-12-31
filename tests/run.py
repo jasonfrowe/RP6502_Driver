@@ -131,11 +131,11 @@ def gate(stage):
     return test
 
 
-def ramp(stage, round_, less):
+def ramp(stage, round_, less, level=0):
     def test(g):
-        """What the next gate gives: that much less than the first time round"""
-        extra = [62, 70, 68, 61, 66, 72][(stage + 1) % 6]      # tools/stages.py
-        g.race(stage, 5)(f"poke round_ {round_}")
+        """What the next gate gives: that much less than in tools/stages.py"""
+        extra = [62, 63, 63, 63, 64, 66][(stage + 1) % 6]      # tools/stages.py
+        g.race(stage, 5)(f"poke round_ {round_}", f"poke hard {level}")
         for _ in range(2):
             g("poke timer 99", "run 1500")
         n = 1000
@@ -222,6 +222,16 @@ def scores(g):
     save.unlink(missing_ok=True)        # --out keeps the last run's
     assert g.run(save)["top"] == 8000
     assert g("run 60").get("top", "saved+2", 2).get("second", "saved+4", 2).run(save) == dict(top=8000, second=5000)
+
+
+def clock(g):
+    """What a game starts with, on NORMAL and on HARD: tools/stages.py's, once gen_art.py has run"""
+    for keys in ((), ("up",)):
+        g("run 130")
+        for k in keys:
+            g.tap(k)
+        r = g.tap().state(COUNT, 60).get("timer", "timer").get("hard", "hard").run()
+        assert r == dict(timer=72, hard=len(keys)), r
 
 
 def hard(g):
@@ -435,10 +445,10 @@ def duel_back(g):
     assert g.rms("wait") > .01, g.rms("wait")
 
 
-TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, leave=leave, scores=scores, hard=hard, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
+TESTS = dict(title=title, engine=engine, tyres=tyres, duel_fog=duel_fog, duel_city=duel_city, duel_back=duel_back, duel_share=duel_share, duel_time=duel_time, duel_behind=duel_behind, duel_normal=level(0, 70, 82), duel_hard=level(1, 62, 73), duel_easy=level(2, 77, 110), crash=crash, bump=bump, pause=pause, leave=leave, scores=scores, hard=hard, clock=clock, pads=pads, duel_ai=duel_ai, duel_two=duel_two,
              **{f"rate{i + 1}": rate(i) for i in range(6)}, **{f"gate{i + 1}": gate(i) for i in range(6)}, **{f"steady{i + 1}": steady(i) for i in range(6)},
              **{f"duel_steady{i + 1}": steady(i, True) for i in range(6)},
-             ramp7=ramp(5, 0, 1), ramp9=ramp(1, 1, 2), ramp13=ramp(5, 1, 4))
+             ramp2=ramp(0, 0, 1), ramp7=ramp(5, 0, 2), ramp9=ramp(1, 1, 3), ramp13=ramp(5, 1, 5), ramp_hard=ramp(0, 1, 1, 1))
 
 
 def main():
