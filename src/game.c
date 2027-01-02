@@ -2,6 +2,7 @@
  * The game. A step is two frames: 30 a second. The rules and the numbers are the Atari 7800's (7800Driver, src/game.asm), so the
  * roads, the clock and the traffic are as they were tuned there.
  */
+#include <rp6502.h>
 #include <stdlib.h>
 #include <string.h>
 #include "engine.h"
@@ -542,6 +543,7 @@ static void start_line(void)
 
 enum { MENU_ONE, MENU_COMPUTER, MENU_TWO, MENU_QUIT, MENUS };
 static uint8_t menu, title_page;
+static uint8_t menus; /* QUIT is there only if a launcher started us: without one, exit() stops a MiSTer, a Pocket, RetroArch or a web page for good */
 uint8_t hard;
 
 static void title_text(void)
@@ -549,7 +551,7 @@ static void title_text(void)
     static const char *const names[MENUS] = {"1 PLAYER", "VS COMPUTER", "2 PLAYERS", "QUIT"};
     static const uint8_t cols[MENUS] = {4, 15, 29, 34}; /* the last on the next row */
     text_panel(9, 6, 1, 38);
-    for (uint8_t i = 0; i < MENUS; i++) {
+    for (uint8_t i = 0; i < menus; i++) {
         uint8_t col = cols[i], row = i == MENU_QUIT ? 10 : 9;
         text_put(row, col, names[i], menu == i ? C_YELLOW : C_GREY);
         if (menu == i)
@@ -647,10 +649,10 @@ static void s_title(void)
         title_text();
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
     } else if (on || pressed(0, IN_LEFT)) {
-        menu = (uint8_t)(menu + (on ? 1 : MENUS - 1)) % MENUS;
+        menu = (uint8_t)(menu + (on ? 1 : menus - 1)) % menus;
         title_text();
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
-    } else if (pressed(0, IN_BACK) && menu != MENU_QUIT) { /* it only points there: nobody leaves by accident */
+    } else if (pressed(0, IN_BACK) && menus > MENU_QUIT && menu != MENU_QUIT) { /* it only points there: nobody leaves by accident */
         menu = MENU_QUIT;
         title_text();
         sfx_play(SFX_MOVE, SFX_PRI_LOW);
@@ -854,6 +856,7 @@ static bool pausing(void)
 
 void game_init(void)
 {
+    menus = ria_attr_get(RIA_ATTR_LAUNCHER) > 0 ? MENUS : MENU_QUIT;
     title_enter();
 }
 

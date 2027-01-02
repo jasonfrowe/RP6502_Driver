@@ -28,7 +28,7 @@ frames: 120
 | Brake | X, B or left trigger | S | Down |
 | Pause: a menu, with the title screen | Start | P or Esc | P or Esc |
 | Menus: choose, back | A, B | Space, Backspace or Esc | Enter, Esc |
-| Leave the game | QUIT, on the title | | |
+| Leave the game, if started from the [Arcade](https://github.com/jasonfrowe/RP6502_Arcade) or another launcher | QUIT, on the title | | |
 
 For one player, or against the computer, both sets of keys work, and Enter is the pause.
 

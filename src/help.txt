@@ -13,7 +13,8 @@ Back        B                  Backspace, Esc   Esc
 
 Up and down choose NORMAL or HARD for one player, on the title, and
 how good the computer is, on the road screen.
-The pause has the way to the title, and the title has QUIT.
+The pause has the way to the title. Started from a launcher, the
+title has QUIT, which goes back to it.
 Alone, or against the computer, both sets of keys work, and Enter
 is the pause.
 Lift off the gas for bends: smoke means the tyres are letting go.
